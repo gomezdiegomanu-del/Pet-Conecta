@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#174b3a">
+<title>PET CONECTA | Un mundo para ellos</title>
+<meta name="description" content="PET CONECTA conecta mascotas, familias y comunidad en Corrientes. Conocé sus módulos y descargá la aplicación para Android.">
+<style>
+:root{--forest:#174b3a;--emerald:#23845b;--mint:#e5f0e9;--cream:#f8f7f2;--gold:#c6a66b;--ink:#24342d;--muted:#65736b;--white:#fff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+a{color:inherit}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+header{background:rgba(248,247,242,.94);border-bottom:1px solid #e7e5dc;position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.nav{height:76px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-weight:850;letter-spacing:.04em;color:var(--forest)}
+.mark{width:42px;height:42px;border-radius:14px;background:var(--forest);color:white;display:grid;place-items:center;font-size:23px}.navlinks{display:flex;gap:24px;font-size:14px;font-weight:650}.navlinks a{text-decoration:none;color:var(--muted)}.navlinks a:hover{color:var(--emerald)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:14px 22px;text-decoration:none;font-weight:800;border:1px solid transparent;transition:.2s}.btn-primary{background:var(--gold);color:#26352c;box-shadow:0 8px 24px #c6a66b38}.btn-primary:hover{transform:translateY(-2px);filter:brightness(1.03)}.btn-outline{border-color:#ffffff80;color:white;background:#ffffff10}
+.hero{background:radial-gradient(circle at 85% 18%,#3a8768 0,transparent 28%),linear-gradient(120deg,#123b2e,#174b3a 62%,#236347);color:white;overflow:hidden;position:relative}
+.hero:after{content:"🐾";position:absolute;font-size:330px;opacity:.055;right:3%;bottom:-100px;transform:rotate(-18deg);pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:45px;padding:88px 0 92px;position:relative;z-index:1}
+.eyebrow{color:var(--gold);font-weight:850;letter-spacing:.16em;text-transform:uppercase;font-size:12px}.hero h1{font-size:clamp(42px,6vw,70px);line-height:1.02;letter-spacing:-.045em;margin:18px 0}.hero h1 span{color:#e3c98e}.hero p{font-size:18px;color:#e4eee8;max-width:590px}.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}.hero-note{font-size:13px!important;color:#c8d9cf!important;margin-top:18px}
+.hero-art{min-height:340px;border:1px solid #ffffff24;border-radius:34px;background:linear-gradient(145deg,#ffffff20,#ffffff08);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.pet-emoji{font-size:clamp(100px,16vw,190px);filter:drop-shadow(0 20px 20px #061e1580)}.floating{position:absolute;background:#f8f7f2;color:var(--forest);padding:12px 16px;border-radius:18px;font-weight:800;box-shadow:0 14px 35px #001b1240;font-size:14px}.f1{top:28px;left:20px}.f2{right:18px;bottom:32px}
+section{padding:78px 0}.section-head{text-align:center;max-width:720px;margin:0 auto 38px}.kicker{color:var(--emerald);font-weight:850;letter-spacing:.14em;text-transform:uppercase;font-size:12px}.section-head h2{font-size:clamp(30px,4vw,43px);line-height:1.1;letter-spacing:-.035em;margin:10px 0 12px;color:var(--forest)}.section-head p{color:var(--muted);margin:0}
+.modules{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.module{background:white;border:1px solid #e9e8df;border-radius:22px;padding:23px;min-height:218px;box-shadow:0 8px 28px #26342d08}.module .emoji{font-size:30px}.module h3{color:var(--forest);margin:12px 0 6px;font-size:18px}.module p{color:var(--muted);font-size:14px;margin:0 0 15px}.status{display:inline-block;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:850;background:var(--mint);color:var(--forest)}.status.soon{background:#f4eddf;color:#80632e}
+.about{background:#edf3ed}.about-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:50px;align-items:center}.about-panel{background:var(--forest);color:white;padding:34px;border-radius:28px}.about-panel .big{font-size:46px}.about-panel h3{font-size:25px;line-height:1.15;margin:12px 0}.about-panel p{color:#d5e3da}.checks{list-style:none;padding:0;margin:20px 0 0}.checks li{padding:9px 0;border-bottom:1px solid #ffffff20}.checks li:before{content:"✓";color:var(--gold);font-weight:900;margin-right:10px}
+.download{background:var(--forest);color:white;text-align:center}.download h2{font-size:clamp(32px,4vw,46px);line-height:1.1;margin:10px 0 14px}.download p{color:#d5e3da;max-width:650px;margin:0 auto 25px}.download .btn{font-size:17px;padding:17px 28px}.download small{display:block;color:#c4d4ca;margin-top:18px}
+footer{padding:28px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}.foot strong{color:white}
+@media(max-width:850px){.hero-grid,.about-grid{grid-template-columns:1fr}.hero-grid{padding:64px 0}.hero-art{min-height:260px}.modules{grid-template-columns:repeat(2,1fr)}.navlinks{display:none}}
+@media(max-width:520px){.wrap{width:min(100% - 30px,1120px)}.nav{height:66px}.nav .btn{padding:10px 14px;font-size:12px}.hero-grid{gap:30px}.hero p{font-size:16px}.hero-art{min-height:220px}.modules{grid-template-columns:1fr}.module{min-height:0}section{padding:58px 0}.about-panel{padding:25px}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+<a class="brand" href="#"><span class="mark">🐾</span><span>PET CONECTA</span></a>
+<nav class="navlinks"><a href="#modulos">Módulos</a><a href="#proyecto">El proyecto</a><a href="#descarga">Descargar</a></nav>
+<a class="btn btn-primary" href="#descarga">Descargar app</a>
+</div></header>
+<main>
+<section class="hero"><div class="wrap hero-grid">
+<div><div class="eyebrow">Lanzamiento inicial · Corrientes, Argentina</div>
+<h1>Un mundo<br>para <span>ellos.</span></h1>
+<p>Una comunidad para conectar mascotas, familias y personas que trabajan por su bienestar. Todo empieza en Corrientes.</p>
+<div class="hero-actions"><a class="btn btn-primary" href="https://drive.google.com/file/d/1j7jaq-enXBw7TGr72eAaGTGBl4CZRr1F/view?usp=sharing" target="_blank" rel="noopener">⬇ Descargar PET CONECTA</a><a class="btn btn-outline" href="#modulos">Conocer los módulos</a></div>
+<p class="hero-note">Disponible para Android mediante descarga directa del instalador APK.</p></div>
+<div class="hero-art"><div class="floating f1">❤️ Adopción responsable</div><div class="pet-emoji">🐶🐱</div><div class="floating f2">📍 Corrientes</div></div>
+</div></section>
+<section id="modulos"><div class="wrap">
+<div class="section-head"><div class="kicker">Una plataforma, muchas posibilidades</div><h2>Todo lo que conecta con su bienestar</h2><p>Conocé los espacios que forman parte de PET CONECTA. Estamos construyendo una comunidad local, cercana y comprometida con los animales.</p></div>
+<div class="modules">
+<article class="module"><div class="emoji">🏡</div><h3>Adopciones</h3><p>Conocé mascotas que buscan una familia y compartí publicaciones para ayudar a encontrarles un hogar responsable.</p><span class="status">Disponible</span></article>
+<article class="module"><div class="emoji">🐾</div><h3>Mascotas perdidas y encontradas</h3><p>Un espacio pensado para difundir búsquedas y ayudar a reunir mascotas con sus familias.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">🩺</div><h3>Veterinarias</h3><p>Un espacio para acercar información y opciones de atención veterinaria.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">🤝</div><h3>Servicios</h3><p>Conectá con propuestas y servicios vinculados al cuidado de las mascotas.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">💚</div><h3>PET MATCH</h3><p>Una propuesta para facilitar conexiones entre mascotas y sus familias.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">🛍️</div><h3>PET SHOP</h3><p>Un futuro espacio para descubrir productos y artículos para compañeros de cuatro patas.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">💬</div><h3>Comunidad</h3><p>Un lugar para compartir experiencias, información y buenas iniciativas por los animales.</p><span class="status soon">En desarrollo</span></article>
+<article class="module"><div class="emoji">👤</div><h3>Mi perfil</h3><p>Creá tu cuenta, completá tus datos y administrá la información de tu mascota.</p><span class="status">Disponible</span></article>
+</div></div></section>
+<section class="about" id="proyecto"><div class="wrap about-grid">
+<div><div class="kicker">Nacida para conectar</div><h2 style="font-size:clamp(30px,4vw,43px);line-height:1.1;color:var(--forest);letter-spacing:-.035em">Una comunidad que empieza cerca.</h2><p style="color:var(--muted)">PET CONECTA inicia su camino en Corrientes, con el objetivo de acercar a quienes aman, cuidan y protegen a los animales. Queremos crecer junto a la comunidad, escuchando sus necesidades y mejorando paso a paso.</p></div>
+<div class="about-panel"><div class="big">🐕 🐈</div><h3>Más conexión.<br>Más cuidado.<br>Más oportunidades.</h3><p>La primera etapa está enfocada en Corrientes. La aplicación se encuentra en crecimiento y sumará nuevas herramientas progresivamente.</p><ul class="checks"><li>Comunidad local</li><li>Adopciones responsables</li><li>Perfiles para personas y mascotas</li></ul></div>
+</div></section>
+<section class="download" id="descarga"><div class="wrap"><div class="eyebrow">Empezá hoy</div><h2>Conectate con PET CONECTA</h2><p>Descargá la aplicación para Android y sumate a esta primera etapa en Corrientes. Compartí la iniciativa con otras personas que también quieren lo mejor para sus mascotas.</p><a class="btn btn-primary" href="https://drive.google.com/file/d/1j7jaq-enXBw7TGr72eAaGTGBl4CZRr1F/view?usp=sharing" target="_blank" rel="noopener">⬇ Descargar PET CONECTA</a><small>Descarga directa desde Google Drive · Android · Puede ser necesario autorizar la instalación de aplicaciones descargadas fuera de Play Store.</small></div></section>
+</main>
+<footer><div class="wrap foot"><div><strong>PET CONECTA</strong> · Un mundo para ellos.</div><div>Lanzamiento inicial en Corrientes, Argentina · © 2026 PET CONECTA</div></div></footer>
+</body></html>
