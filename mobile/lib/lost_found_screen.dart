@@ -96,23 +96,25 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     return _client.storage.from('pet-photos').getPublicUrl(path);
   }
 
-  Future<void> _openPublishForm() async {
+  Future<void> _openPublishForm({Map<String, dynamic>? report}) async {
     if (_client.auth.currentUser == null) {
       _message('Iniciá sesión para publicar un aviso.');
       return;
     }
     final formKey = GlobalKey<FormState>();
-    final name = TextEditingController();
-    final breed = TextEditingController();
-    final neighborhood = TextEditingController();
-    final city = TextEditingController(text: 'Corrientes');
-    final phone = TextEditingController();
-    final description = TextEditingController();
-    String reportType = 'lost';
-    String species = 'dog';
-    DateTime reportDate = DateTime.now();
+    final name = TextEditingController(text: report?['pet_name']?.toString() ?? '');
+    final breed = TextEditingController(text: report?['breed']?.toString() ?? '');
+    final neighborhood = TextEditingController(text: report?['neighborhood']?.toString() ?? '');
+    final city = TextEditingController(text: report?['city']?.toString() ?? 'Corrientes');
+    final phone = TextEditingController(text: report?['contact_phone']?.toString() ?? '');
+    final description = TextEditingController(text: report?['description']?.toString() ?? '');
+    String reportType = report?['report_type']?.toString() == 'found' ? 'found' : 'lost';
+    String species = ['dog', 'cat', 'other'].contains(report?['species']) ? report!['species'].toString() : 'dog';
+    DateTime reportDate = DateTime.tryParse(report?['event_date']?.toString() ?? '') ?? DateTime.now();
     XFile? photo;
+    String? existingPhotoUrl = report?['photo_url']?.toString();
     bool saving = false;
+String? publishError;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -131,7 +133,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                 children: [
                   Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 18),
-                  const Text('Publicar un aviso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _lfForest)),
+                  Text(report == null ? 'Publicar un aviso' : 'Editar aviso', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _lfForest)),
                   const SizedBox(height: 6),
                   const Text('Compartí información clara para ayudar a encontrarla.', style: TextStyle(color: _lfMuted)),
                   const SizedBox(height: 18),
@@ -186,25 +188,47 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                       if (selected != null) setSheetState(() => photo = selected);
                     },
                     icon: const Icon(Icons.add_a_photo_outlined),
-                    label: Text(photo == null ? 'Agregar foto (recomendado)' : 'Cambiar foto'),
+                    label: Text(photo != null || (existingPhotoUrl != null && existingPhotoUrl!.isNotEmpty) ? 'Cambiar foto' : 'Agregar foto (recomendado)'),
                   ),
                   if (photo != null) ...[
                     const SizedBox(height: 8),
                     ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(photo!.path), height: 150, width: double.infinity, fit: BoxFit.cover)),
+                  ] else if (existingPhotoUrl != null && existingPhotoUrl!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(existingPhotoUrl!, height: 150, width: double.infinity, fit: BoxFit.cover)),
                   ],
                   const SizedBox(height: 16),
+                                    if (publishError != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.red.shade300),
+                      ),
+                      child: Text(
+                        publishError!,
+                        style: TextStyle(color: Colors.red.shade900),
+                      ),
+                    ),
+                  ],
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: saving ? null : () async {
                         if (!formKey.currentState!.validate()) return;
-                        setSheetState(() => saving = true);
+                        setSheetState(() {
+  saving = true;
+  publishError = null;
+});
                         try {
                           final user = _client.auth.currentUser!;
-                          String? photoUrl;
-                          if (photo != null) photoUrl = await _uploadPhoto(photo!, user.id);
-                          await _client.from('lost_found_reports').insert({
-                            'reporter_id': user.id,
+                          final String? photoUrl = photo != null
+                              ? await _uploadPhoto(photo!, user.id)
+                              : existingPhotoUrl;
+                          final data = <String, dynamic>{
                             'report_type': reportType,
                             'species': species,
                             'pet_name': name.text.trim().isEmpty ? null : name.text.trim(),
@@ -215,17 +239,32 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
                             'description': description.text.trim(),
                             'photo_url': photoUrl,
                             'event_date': reportDate.toIso8601String().split('T').first,
-                            'status': 'active',
-                          });
+                            'status': report?['status']?.toString() ?? 'active',
+                          };
+
+                          if (report == null) {
+                            await _client.from('lost_found_reports').insert({
+                              ...data,
+                              'reporter_id': user.id,
+                            });
+                          } else {
+                            await _client
+                                .from('lost_found_reports')
+                                .update(data)
+                                .eq('id', report['id'])
+                                .eq('reporter_id', user.id);
+                          }
                           if (sheetContext.mounted) Navigator.pop(sheetContext);
-                          _message('Aviso publicado correctamente.');
+                          _message(report == null ? 'Aviso publicado correctamente.' : 'Aviso actualizado correctamente.');
                           await _loadReports();
                         } catch (error) {
-                          setSheetState(() => saving = false);
-                          _message('No se pudo publicar el aviso: $error');
-                        }
+  setSheetState(() {
+    saving = false;
+    publishError = 'No se pudo publicar el aviso:\n$error';
+  });
+}
                       },
-                      child: Text(saving ? 'Publicando...' : 'Publicar aviso'),
+                      child: Text(saving ? 'Guardando...' : (report == null ? 'Publicar aviso' : 'Guardar cambios')),
                     ),
                   ),
                 ],
@@ -235,7 +274,14 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
         ),
       ),
     );
-    name.dispose(); breed.dispose(); neighborhood.dispose(); city.dispose(); phone.dispose(); description.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+  name.dispose();
+  breed.dispose();
+  neighborhood.dispose();
+  city.dispose();
+  phone.dispose();
+  description.dispose();
+});
   }
 
   Widget _field(TextEditingController controller, String label, {bool required = true, bool phone = false, int lines = 1}) {
@@ -265,6 +311,48 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     final message = Uri.encodeComponent('Hola, vi tu aviso de PET CONECTA sobre $type${pet == null || pet.isEmpty ? '' : ' ($pet)'}. Quisiera ayudarte/consultarte.');
     final uri = Uri.parse('https://wa.me/$digits?text=$message');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) _message('No se pudo abrir WhatsApp.');
+  }
+
+  Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar aviso'),
+        content: const Text('Esta accion eliminara definitivamente tu aviso. Queres continuar?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) {
+        _message('Inicia sesion nuevamente.');
+        return;
+      }
+
+      await _client
+          .from('lost_found_reports')
+          .delete()
+          .eq('id', report['id'])
+          .eq('reporter_id', userId);
+
+      _message('Aviso eliminado correctamente.');
+      await _loadReports();
+    } catch (error) {
+      _message('No se pudo eliminar el aviso: $error');
+    }
   }
 
   Future<void> _markReunited(Map<String, dynamic> report) async {
@@ -368,11 +456,26 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
             Row(children: [
               Expanded(child: FilledButton.icon(onPressed: () => _contact(report), icon: const Icon(Icons.chat_rounded), label: const Text('Contactar'), style: FilledButton.styleFrom(backgroundColor: _lfForest, foregroundColor: Colors.white))),
               if (isOwner) ...[
-                const SizedBox(width: 8),
-                IconButton.filledTonal(onPressed: () => _markReunited(report), tooltip: 'Marcar como resuelta', icon: const Icon(Icons.check_circle_outline)),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  onPressed: () => _openPublishForm(report: report),
+                  tooltip: 'Editar aviso',
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () => _deleteReport(report),
+                  tooltip: 'Eliminar aviso',
+                  style: IconButton.styleFrom(foregroundColor: Colors.red),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () => _markReunited(report),
+                  tooltip: 'Marcar como resuelta',
+                  icon: const Icon(Icons.check_circle_outline),
+                ),
               ],
             ]),
-            if (isOwner) const Padding(padding: EdgeInsets.only(top: 5), child: Text('Sos quien publicó este aviso. Podés marcarlo como resuelto cuando la mascota vuelva a casa.', style: TextStyle(fontSize: 11, color: _lfMuted))),
+            if (isOwner) const Padding(padding: EdgeInsets.only(top: 5), child: Text('Sos quien publico este aviso. Podes editarlo, eliminarlo o marcarlo como resuelto.', style: TextStyle(fontSize: 11, color: _lfMuted))),
           ]),
         ),
       ]),
