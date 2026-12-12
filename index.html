@@ -1,196 +1,66 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174b3a">
 <title>PET CONECTA | Un mundo para ellos</title>
-<meta name="description" content="PET CONECTA: adopciones, mascotas perdidas, servicios y una comunidad por el bienestar animal en Corrientes.">
+<meta name="description" content="PET CONECTA: adopciones, mascotas perdidas, veterinarias, servicios y comunidad por el bienestar animal en Corrientes.">
+<link rel="preconnect" href="https://images.unsplash.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root {
- --forest:#174b3a; --emerald:#23845b; --mint:#e5f0e9;
- --cream:#f8f7f2; --gold:#c6a66b; --ink:#24342d;
- --muted:#78847d; --white:#fff;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial, sans-serif;line-height:1.6}
-a{color:inherit;text-decoration:none}
-.wrap{width:min(1160px,calc(100% - 40px));margin:auto}
-header{position:sticky;top:0;z-index:10;background:#f8f7f2ed;backdrop-filter:blur(12px);border-bottom:1px solid #e5e5dc}
-.nav{height:76px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.brand{display:flex;align-items:center;gap:11px;color:var(--forest);font-weight:900;letter-spacing:.04em}
-.logo{width:44px;height:44px;border-radius:15px;background:var(--forest);color:white;display:grid;place-items:center;font-size:25px}
-.navlinks{display:flex;gap:25px;font-size:14px;font-weight:700;color:var(--muted)}
-.navlinks a:hover{color:var(--emerald)}
-.btn{display:inline-flex;align-items:center;justify-content:center;padding:14px 23px;border-radius:30px;font-weight:800;transition:.2s;border:1px solid transparent}
-.btn:hover{transform:translateY(-3px)}
-.primary{background:var(--gold);color:#26352c;box-shadow:0 9px 24px #c6a66b40}
-.outline{border-color:#ffffff80;color:white;background:#ffffff12}
-.hero{background:radial-gradient(circle at 80% 20%,#398565,transparent 30%),linear-gradient(120deg,#102f25,#174b3a 65%,#236347);color:white;overflow:hidden}
-.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:45px;padding:90px 0}
-.eyebrow{font-size:12px;font-weight:900;letter-spacing:.17em;text-transform:uppercase;color:var(--gold)}
-.hero h1{font-size:clamp(44px,6vw,76px);line-height:1.02;letter-spacing:-.05em;margin:18px 0}
-.hero h1 span{color:#e5ca91}
-.hero p{font-size:18px;color:#e2eee7;max-width:590px}
-.actions{display:flex;gap:13px;flex-wrap:wrap;margin-top:28px}
-.note{font-size:13px!important;color:#c7d9ce!important;margin-top:18px}
-.hero-art{min-height:370px;border:1px solid #ffffff30;border-radius:35px;background:linear-gradient(145deg,#ffffff20,#ffffff08);display:grid;place-items:center;position:relative;overflow:hidden}
-.hero-art .pets{font-size:clamp(100px,15vw,175px);filter:drop-shadow(0 20px 20px #061e1580)}
-.float{position:absolute;background:var(--cream);color:var(--forest);padding:12px 17px;border-radius:17px;font-weight:800;box-shadow:0 12px 30px #001b1240}
-.float.one{top:28px;left:20px}.float.two{right:18px;bottom:30px}
-section{padding:78px 0}
-.head{text-align:center;max-width:740px;margin:0 auto 40px}
-.kicker{font-size:12px;letter-spacing:.15em;text-transform:uppercase;font-weight:900;color:var(--emerald)}
-h2{font-size:clamp(30px,4vw,45px);line-height:1.1;letter-spacing:-.035em;color:var(--forest);margin:10px 0 13px}
-.head p{color:var(--muted);margin:0}
-.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:19px}
-.module{background:white;border:1px solid #e8e8df;border-radius:25px;overflow:hidden;box-shadow:0 10px 28px #26342d0a;transition:.25s}
-.module:hover{transform:translateY(-5px);box-shadow:0 18px 36px #26342d15}
-.demo{height:175px;background:linear-gradient(135deg,#e5f0e9,#c8dfd0);display:grid;place-items:center;position:relative;color:var(--forest)}
-.demo .symbol{font-size:65px}
-.play{position:absolute;bottom:13px;right:14px;width:39px;height:39px;border-radius:50%;background:var(--forest);color:white;display:grid;place-items:center}
-.module-content{padding:22px}
-.module h3{color:var(--forest);font-size:20px;margin:0 0 7px}
-.module p{font-size:14px;color:var(--muted);margin:0 0 15px}
-.status{display:inline-block;padding:5px 11px;border-radius:20px;background:var(--mint);color:var(--forest);font-size:11px;font-weight:900}
-.status.soon{background:#f3eddf;color:#80632e}
-.video-note{font-size:11px;color:#8b978f;margin-top:10px}
-.about{background:#edf3ed}
-.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:55px;align-items:center}
-.about p{color:var(--muted)}
-.panel{background:var(--forest);color:white;border-radius:30px;padding:38px}
-.panel .big{font-size:48px}
-.panel h3{font-size:28px;line-height:1.2;margin:12px 0}
-.panel p{color:#d5e3da}
-.panel ul{padding-left:20px;color:#e7eee9}
-.panel li{padding:6px 0}
-.download{background:var(--forest);color:white;text-align:center}
-.download h2{color:white}
-.download p{color:#d5e3da;max-width:680px;margin:0 auto 26px}
-.download .btn{font-size:17px;padding:17px 30px}
-.download small{display:block;color:#c4d4ca;margin-top:18px}
-.version{display:inline-block;padding:6px 13px;border-radius:20px;background:#ffffff18;color:#f0d9a5;font-size:12px;font-weight:800;margin-bottom:12px}
-footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}
-.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.foot strong{color:white}
-@media(max-width:850px){.hero-grid,.about-grid{grid-template-columns:1fr}.hero-grid{padding:65px 0}.hero-art{min-height:260px}.modules{grid-template-columns:repeat(2,1fr)}.navlinks{display:none}}
-@media(max-width:560px){.wrap{width:calc(100% - 30px)}.nav{height:66px}.nav .btn{padding:10px 13px;font-size:12px}.modules{grid-template-columns:1fr}.hero p{font-size:16px}.hero-art{min-height:220px}section{padding:58px 0}.panel{padding:26px}}
+:root{--forest:#174b3a;--deep:#102f25;--emerald:#23845b;--mint:#e5f0e9;--cream:#f8f7f2;--gold:#c6a66b;--ink:#24342d;--muted:#78847d;--white:#fff;--shadow:0 18px 50px #102f2512}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);color:var(--ink);font-family:"DM Sans",Arial,sans-serif;line-height:1.65}a{color:inherit;text-decoration:none}img{display:block;width:100%;height:100%;object-fit:cover}.wrap{width:min(1180px,calc(100% - 44px));margin:auto}
+header{position:sticky;top:0;z-index:20;background:#f8f7f2ed;backdrop-filter:blur(14px);border-bottom:1px solid #e5e5dc}.nav{height:78px;display:flex;align-items:center;justify-content:space-between;gap:22px}.brand{display:flex;align-items:center;gap:12px;color:var(--forest);font-family:Manrope,sans-serif;font-weight:800;letter-spacing:.04em}.logo{width:45px;height:45px;border-radius:15px;background:var(--forest);display:grid;place-items:center;color:#fff;font-size:23px}.navlinks{display:flex;gap:27px;font-size:14px;font-weight:700;color:var(--muted)}.navlinks a:hover{color:var(--emerald)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:14px 23px;border-radius:999px;font-weight:800;transition:.25s;border:1px solid transparent}.btn:hover{transform:translateY(-3px)}.primary{background:var(--gold);color:#24342d;box-shadow:0 10px 25px #c6a66b40}.outline{border-color:#ffffff8a;color:#fff;background:#ffffff12}
+.hero{background:linear-gradient(110deg,#102f25ed 0%,#174b3ae8 48%,#174b3a50 100%),url("https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=2000&q=88") center 48%/cover;color:#fff;overflow:hidden;position:relative}.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:55px;padding:100px 0 108px;min-height:590px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:.19em;text-transform:uppercase;color:#e4c98e}.hero h1{font-family:Manrope,sans-serif;font-size:clamp(48px,6vw,78px);line-height:1.02;letter-spacing:-.055em;margin:19px 0}.hero h1 span{color:#e5ca91}.hero p{font-size:18px;color:#e2eee7;max-width:590px}.actions{display:flex;gap:13px;flex-wrap:wrap;margin-top:30px}.note{font-size:13px!important;color:#d0e0d5!important;margin-top:19px}.hero-photo{height:390px;border:7px solid #ffffff24;border-radius:38px;overflow:hidden;box-shadow:0 30px 70px #061e1570;position:relative}.hero-photo img{transition:transform .8s}.hero-photo:hover img{transform:scale(1.04)}.photo-tag{position:absolute;left:18px;bottom:18px;background:#fff;color:var(--forest);padding:12px 17px;border-radius:16px;font-weight:800;box-shadow:var(--shadow)}
+section{padding:86px 0}.head{text-align:center;max-width:760px;margin:0 auto 42px}.kicker{font-size:12px;letter-spacing:.17em;text-transform:uppercase;font-weight:800;color:var(--emerald)}h2{font-family:Manrope,sans-serif;font-size:clamp(31px,4vw,46px);line-height:1.12;letter-spacing:-.04em;color:var(--forest);margin:10px 0 14px}.head p{color:var(--muted);margin:0}
+.modules{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.module{background:#fff;border:1px solid #e8e8df;border-radius:25px;overflow:hidden;box-shadow:var(--shadow);transition:transform .3s,box-shadow .3s}.module:hover{transform:translateY(-7px);box-shadow:0 25px 55px #26342d1c}.module-photo{height:210px;overflow:hidden;position:relative;background:var(--mint)}.module-photo img{transition:transform .6s}.module:hover .module-photo img{transform:scale(1.06)}.photo-label{position:absolute;left:15px;top:15px;background:#ffffffed;color:var(--forest);font-size:11px;font-weight:800;padding:7px 12px;border-radius:30px}.module-content{padding:22px 23px 24px}.module h3{font-family:Manrope,sans-serif;color:var(--forest);font-size:20px;margin:0 0 7px}.module p{font-size:14px;color:var(--muted);margin:0 0 15px}.status{display:inline-block;padding:5px 11px;border-radius:20px;background:var(--mint);color:var(--forest);font-size:11px;font-weight:800}.status.soon{background:#f3eddf;color:#80632e}
+.about{background:#edf3ed}.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:65px;align-items:center}.about p{color:var(--muted)}.about-photo{height:440px;border-radius:32px;overflow:hidden;box-shadow:var(--shadow);position:relative}.about-photo img{object-position:center}.about-card{background:var(--forest);color:#fff;border-radius:22px;padding:22px 25px;position:absolute;right:18px;bottom:18px;max-width:255px;box-shadow:0 15px 35px #102f2550}.about-card strong{font-family:Manrope,sans-serif;font-size:21px;line-height:1.2;display:block}.about-card span{font-size:13px;color:#d5e3da}
+.values{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:28px}.value{background:#fff;border:1px solid #e1e9e1;border-radius:17px;padding:17px}.value strong{display:block;color:var(--forest);font-size:14px}.value span{font-size:12px;color:var(--muted)}
+.download{background:linear-gradient(120deg,#102f25,#174b3a 70%,#236347);color:#fff;text-align:center;position:relative;overflow:hidden}.download h2{color:#fff}.download p{color:#d5e3da;max-width:690px;margin:0 auto 25px}.download .btn{font-size:17px;padding:17px 30px}.download small{display:block;color:#c4d4ca;margin-top:18px}.version{display:inline-block;padding:6px 13px;border-radius:20px;background:#ffffff18;color:#f0d9a5;font-size:12px;font-weight:800;margin-bottom:14px}
+footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}.foot strong{color:#fff}
+@media(max-width:900px){.hero-grid,.about-grid{grid-template-columns:1fr}.hero-grid{padding:70px 0}.hero-photo{height:340px}.modules{grid-template-columns:repeat(2,1fr)}.navlinks{display:none}.about-grid{gap:35px}}
+@media(max-width:600px){.wrap{width:calc(100% - 30px)}.nav{height:68px}.nav .btn{padding:10px 14px;font-size:12px}.brand{font-size:13px}.logo{width:39px;height:39px}.modules{grid-template-columns:1fr}.hero h1{font-size:49px}.hero p{font-size:16px}.hero-photo{height:260px;border-radius:25px}.hero-grid{gap:30px;padding:60px 0}.actions .btn{width:100%}section{padding:62px 0}.about-photo{height:330px}.values{grid-template-columns:1fr}.module-photo{height:220px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
- <div class="wrap nav">
-  <a class="brand" href="#"><span class="logo">🐾</span><span>PET CONECTA</span></a>
-  <nav class="navlinks">
-   <a href="#modulos">Módulos</a><a href="#proyecto">El proyecto</a><a href="#descarga">Descargar</a>
-  </nav>
-  <a class="btn primary" href="#descarga">Descargar app</a>
- </div>
-</header>
-
+<header><div class="wrap nav">
+<a class="brand" href="#"><span class="logo">🐾</span><span>PET CONECTA</span></a>
+<nav class="navlinks"><a href="#modulos">Módulos</a><a href="#proyecto">El proyecto</a><a href="#descarga">Descargar</a></nav>
+<a class="btn primary" href="#descarga">Descargar app <span>↓</span></a>
+</div></header>
 <main>
-<section class="hero">
- <div class="wrap hero-grid">
-  <div>
-   <div class="eyebrow">Corrientes, Argentina · Versión 0.2.1</div>
-   <h1>Un mundo<br>para <span>ellos.</span></h1>
-   <p>Una comunidad para conectar mascotas, familias y personas que trabajan por su bienestar. Descubrí una nueva forma de cuidarlos, ayudarlos y estar cerca.</p>
-   <div class="actions">
-    <a class="btn primary" href="https://github.com/gomezdiegomanu-del/Pet-Conecta/releases/latest/download/PET_CONECTA_0.2.1.apk">⬇ Descargar PET CONECTA</a>
-    <a class="btn outline" href="#modulos">Conocer los módulos</a>
-   </div>
-   <p class="note">Disponible para Android · Descarga gratuita del instalador APK.</p>
-  </div>
-  <div class="hero-art">
-   <span class="float one">♡ Adopción responsable</span>
-   <div class="pets">🐶 🐱</div>
-   <span class="float two">📍 Corrientes</span>
-  </div>
- </div>
-</section>
-
-<section id="modulos">
- <div class="wrap">
-  <div class="head">
-   <div class="kicker">Una plataforma, muchas posibilidades</div>
-   <h2>Todo lo que conecta con su bienestar</h2>
-   <p>Conocé los espacios de PET CONECTA. Cada módulo está pensado para acercar soluciones y construir una comunidad comprometida con los animales.</p>
-  </div>
-  <div class="modules">
-   <article class="module">
-    <div class="demo"><span class="symbol">🏡</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Adopciones</h3><p>Conocé mascotas que buscan una familia y ayudalas a encontrar un hogar responsable.</p><span class="status">Disponible</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">🐾</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Mascotas perdidas</h3><p>Publicá avisos, compartí búsquedas y ayudá a reunir mascotas con sus familias.</p><span class="status">Disponible</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">🩺</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Veterinarias</h3><p>Un espacio para acercar información y opciones de atención veterinaria.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">🤝</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Servicios</h3><p>Conectá con propuestas y servicios vinculados al cuidado de las mascotas.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">💚</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>PET MATCH</h3><p>Una propuesta para facilitar conexiones entre mascotas y sus familias.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">🛍️</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>PET SHOP</h3><p>Un espacio para descubrir productos y artículos para compañeros de cuatro patas.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">💬</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Comunidad</h3><p>Compartí experiencias, información e iniciativas por el bienestar animal.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">👤</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Mi perfil</h3><p>Creá tu cuenta y administrá tu información y la de tus mascotas.</p><span class="status">Disponible</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-   <article class="module">
-    <div class="demo"><span class="symbol">📋</span><span class="play">▶</span></div>
-    <div class="module-content"><h3>Administración</h3><p>Herramientas de gestión para acompañar el crecimiento de la plataforma.</p><span class="status soon">En crecimiento</span><div class="video-note">Video demostrativo próximamente</div></div>
-   </article>
-  </div>
- </div>
-</section>
-
-<section class="about" id="proyecto">
- <div class="wrap about-grid">
-  <div>
-   <div class="kicker">Nacida para conectar</div>
-   <h2>Una comunidad que empieza cerca.</h2>
-   <p>PET CONECTA inicia su camino en Corrientes con el objetivo de acercar a quienes aman, cuidan y protegen a los animales. Queremos crecer junto a la comunidad, escuchando sus necesidades y mejorando paso a paso.</p>
-  </div>
-  <div class="panel">
-   <div class="big">🐕 🐈</div>
-   <h3>Más conexión.<br>Más cuidado.<br>Más oportunidades.</h3>
-   <p>Una iniciativa local que busca hacer más fácil ayudar, cuidar y encontrar nuevas oportunidades para nuestras mascotas.</p>
-   <ul><li>Comunidad local</li><li>Adopciones responsables</li><li>Ayuda para mascotas perdidas</li><li>Perfiles para personas y mascotas</li></ul>
-  </div>
- </div>
-</section>
-
-<section class="download" id="descarga">
- <div class="wrap">
-  <div class="eyebrow">Empezá hoy</div>
-  <h2>Conectate con PET CONECTA</h2>
-  <p>Descargá la versión 0.2.1 para Android y sumate a esta primera etapa en Corrientes. Compartí la iniciativa con otras personas que también quieren lo mejor para sus mascotas.</p>
-  <span class="version">PET CONECTA · VERSIÓN 0.2.1</span><br>
-  <a class="btn primary" href="https://github.com/gomezdiegomanu-del/Pet-Conecta/releases/latest/download/PET_CONECTA_0.2.1.apk">⬇ Descargar aplicación Android</a>
-  <small>Instalador APK · Android · Puede ser necesario autorizar la instalación de aplicaciones descargadas fuera de Play Store.</small>
- </div>
-</section>
+<section class="hero"><div class="wrap hero-grid">
+<div><div class="eyebrow">Corrientes, Argentina · Versión 0.2.1</div>
+<h1>Un mundo<br>para <span>ellos.</span></h1>
+<p>Una comunidad para conectar mascotas, familias y personas que trabajan por su bienestar. Descubrí una nueva forma de cuidarlos, ayudarlos y estar cerca.</p>
+<div class="actions"><a class="btn primary" href="https://github.com/gomezdiegomanu-del/Pet-Conecta/releases/latest/download/PET_CONECTA_0.2.1.apk">↓ Descargar PET CONECTA</a><a class="btn outline" href="#modulos">Conocer los módulos</a></div>
+<p class="note">Disponible para Android · Descarga gratuita del instalador APK.</p></div>
+<div class="hero-photo"><img src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1100&q=88" alt="Perros disfrutando juntos al aire libre"><div class="photo-tag">♡ Adopción responsable · Bienestar animal</div></div>
+</div></section>
+<section id="modulos"><div class="wrap">
+<div class="head"><div class="kicker">Una plataforma, muchas posibilidades</div><h2>Todo lo que conecta con su bienestar</h2><p>Conocé los espacios de PET CONECTA. Cada módulo está pensado para acercar soluciones y construir una comunidad comprometida con los animales.</p></div>
+<div class="modules">
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&fit=crop&w=900&q=85" alt="Perro acompañado por una persona"><span class="photo-label">Adopción responsable</span></div><div class="module-content"><h3>Adopciones</h3><p>Conocé mascotas que buscan una familia y ayudalas a encontrar un hogar responsable.</p><span class="status">Disponible</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=900&q=85" alt="Perro acompañado en el exterior"><span class="photo-label">Ayudalos a volver</span></div><div class="module-content"><h3>Mascotas perdidas</h3><p>Publicá avisos, compartí búsquedas y ayudá a reunir mascotas con sus familias.</p><span class="status">Disponible</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1628009368231-7bb7cfcb0def?auto=format&fit=crop&w=900&q=85" alt="Atención y cuidado veterinario"><span class="photo-label">Salud y cuidado</span></div><div class="module-content"><h3>Veterinarias</h3><p>Un espacio para acercar información y opciones de atención veterinaria.</p><span class="status soon">En crecimiento</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=900&q=85" alt="Perro disfrutando de sus cuidados"><span class="photo-label">Cuidado diario</span></div><div class="module-content"><h3>Servicios</h3><p>Conectá con propuestas y servicios vinculados al cuidado de las mascotas.</p><span class="status soon">En crecimiento</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=900&q=85" alt="Gato mirando a cámara"><span class="photo-label">Nuevas conexiones</span></div><div class="module-content"><h3>PET MATCH</h3><p>Una propuesta para facilitar conexiones entre mascotas y sus familias.</p><span class="status soon">En crecimiento</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=900&q=85" alt="Perro con sus accesorios"><span class="photo-label">Para ellos</span></div><div class="module-content"><h3>PET SHOP</h3><p>Un espacio para descubrir productos y artículos para compañeros de cuatro patas.</p><span class="status soon">En crecimiento</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=900&q=85" alt="Perros compartiendo un momento"><span class="photo-label">En comunidad</span></div><div class="module-content"><h3>Comunidad</h3><p>Compartí experiencias, información e iniciativas por el bienestar animal.</p><span class="status soon">En crecimiento</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=900&q=85" alt="Gato doméstico"><span class="photo-label">Tu espacio</span></div><div class="module-content"><h3>Mi perfil</h3><p>Creá tu cuenta y administrá tu información y la de tus mascotas.</p><span class="status">Disponible</span></div></article>
+<article class="module"><div class="module-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=900&q=85" alt="Retrato de perro"><span class="photo-label">Gestión</span></div><div class="module-content"><h3>Administración</h3><p>Herramientas de gestión para acompañar el crecimiento de la plataforma.</p><span class="status soon">En crecimiento</span></div></article>
+</div></div></section>
+<section class="about" id="proyecto"><div class="wrap about-grid">
+<div><div class="kicker">Nacida para conectar</div><h2>Una comunidad que empieza cerca.</h2><p>PET CONECTA inicia su camino en Corrientes con el objetivo de acercar a quienes aman, cuidan y protegen a los animales. Queremos crecer junto a la comunidad, escuchando sus necesidades y mejorando paso a paso.</p>
+<div class="values"><div class="value"><strong>Comunidad local</strong><span>Conectar personas que ayudan.</span></div><div class="value"><strong>Adopción responsable</strong><span>Más oportunidades de un hogar.</span></div><div class="value"><strong>Bienestar animal</strong><span>Cuidarlos es tarea de todos.</span></div></div></div>
+<div class="about-photo"><img loading="lazy" src="https://images.unsplash.com/photo-1551717743-49959800b1f6?auto=format&fit=crop&w=1100&q=88" alt="Perro disfrutando de un paseo al aire libre"><div class="about-card"><strong>Más conexión. Más cuidado.</strong><span>Una iniciativa local por ellos.</span></div></div>
+</div></section>
+<section class="download" id="descarga"><div class="wrap"><div class="eyebrow">Empezá hoy</div><h2>Conectate con PET CONECTA</h2><p>Descargá la versión 0.2.1 para Android y sumate a esta primera etapa en Corrientes. Compartí la iniciativa con otras personas que también quieren lo mejor para sus mascotas.</p><span class="version">PET CONECTA · VERSIÓN 0.2.1</span><br><a class="btn primary" href="https://github.com/gomezdiegomanu-del/Pet-Conecta/releases/latest/download/PET_CONECTA_0.2.1.apk">↓ Descargar aplicación Android</a><small>Instalador APK · Android · Puede ser necesario autorizar la instalación de aplicaciones descargadas fuera de Play Store.</small></div></section>
 </main>
-
-<footer>
- <div class="wrap foot">
-  <div><strong>PET CONECTA</strong> · Un mundo para ellos.</div>
-  <div>Corrientes, Argentina · © 2026 PET CONECTA</div>
- </div>
-</footer>
-</body>
-</html>
+<footer><div class="wrap foot"><div><strong>PET CONECTA</strong> · Un mundo para ellos.</div><div>Corrientes, Argentina · © 2026 PET CONECTA</div></div></footer>
+</body></html>
