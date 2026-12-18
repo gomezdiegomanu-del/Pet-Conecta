@@ -46,14 +46,14 @@ jobs:
         shell: bash
         run: |
           APP_VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1 | cut -d+ -f1)"
-          if [ -z "$APP_VERSION" ]; then
-            echo "No se pudo leer la version de mobile/pubspec.yaml"
+          if [ "$APP_VERSION" != "0.2.2" ]; then
+            echo "Version inesperada: $APP_VERSION (se esperaba 0.2.2)"
             exit 1
           fi
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$APP_VERSION" ]]; then
-            echo "El tag $GITHUB_REF_NAME no coincide con la version $APP_VERSION de pubspec.yaml"
+            echo "El tag $GITHUB_REF_NAME no coincide con la version $APP_VERSION"
             exit 1
           fi
 
@@ -63,7 +63,32 @@ jobs:
           test -n "$SUPABASE_PUBLISHABLE_KEY"
           case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) echo "La clave configurada no es publishable" && exit 1 ;; esac
 
-      - name: Compilar APK Release
+      - name: Ejecutar pruebas
+        run: flutter test
+
+      - name: Configurar firma Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Falta configurar el secret $name"
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Compilar APK Release firmado
         run: |
           flutter build apk --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
