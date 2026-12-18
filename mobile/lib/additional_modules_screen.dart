@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'business_directory_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _mint = Color(0xFFE5F0E9);
@@ -9,7 +9,8 @@ const _ink = Color(0xFF24342D);
 const _muted = Color(0xFF78847D);
 
 class PetMatchScreen extends StatefulWidget {
-  const PetMatchScreen({super.key});
+  final VoidCallback onPublishPet;
+  const PetMatchScreen({super.key, required this.onPublishPet});
   @override
   State<PetMatchScreen> createState() => _PetMatchScreenState();
 }
@@ -19,55 +20,256 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
   List<Map<String, dynamic>> _pets = [];
   bool _loading = true;
   String? _error;
+  final _search = TextEditingController();
+  String _speciesFilter = 'all';
+  String _sexFilter = 'all';
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
       final user = _db.auth.currentUser;
-      if (user == null) throw Exception('Iniciá sesión para descubrir mascotas.');
-      final rows = await _db.from('pets').select().neq('owner_id', user.id).order('created_at', ascending: false);
+      if (user == null)
+        throw Exception('Iniciá sesión para descubrir mascotas.');
+      final likedRows = await _db
+          .from('pet_match_likes')
+          .select('pet_id')
+          .eq('sender_id', user.id);
+      final likedIds = likedRows.map((row) => row['pet_id'].toString()).toSet();
+      // pets aplica RLS y solo devuelve las mascotas del usuario actual.
+      // Así excluimos sus propias fichas sin exponer owner_id en el directorio público.
+      final ownPetRows =
+          await _db.from('pets').select('id').eq('owner_id', user.id);
+      final ownPetIds = ownPetRows.map((row) => row['id'].toString()).toSet();
+      final rows = await _db
+          .from('pet_match_public')
+          .select(
+              'id,name,photo_url,species,breed,sex,birth_date,description,created_at,province,locality,has_pedigree,vaccination_status,deworming_status,neutered')
+          .order('created_at', ascending: false);
       if (!mounted) return;
-      setState(() { _pets = List<Map<String, dynamic>>.from(rows); _loading = false; _error = null; });
-    } catch (e) { if (!mounted) return; setState(() { _loading = false; _error = 'No se pudieron cargar las mascotas. Comprobá que existan perfiles públicos y la conexión.'; }); }
+      setState(() {
+        _pets = List<Map<String, dynamic>>.from(rows)
+            .where((pet) =>
+                !likedIds.contains(pet['id'].toString()) &&
+                !ownPetIds.contains(pet['id'].toString()))
+            .toList();
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se pudieron cargar las mascotas: $e';
+      });
+    }
   }
+
   Future<void> _like(Map<String, dynamic> pet) async {
     final user = _db.auth.currentUser;
     if (user == null) return;
     try {
-      await _db.from('pet_match_likes').insert({'sender_id': user.id, 'pet_id': pet['id']});
+      await _db
+          .from('pet_match_likes')
+          .insert({'sender_id': user.id, 'pet_id': pet['id']});
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('¡Me gusta enviado!')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('¡Me gusta enviado!')));
       setState(() => _pets.removeWhere((p) => p['id'] == pet['id']));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ya enviaste un me gusta o falta aplicar la migración 004.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo enviar el me gusta: $error')));
     }
   }
+
+  String _speciesLabel(dynamic value) {
+    switch (value?.toString()) {
+      case 'dog':
+        return 'Perro';
+      case 'cat':
+        return 'Gato';
+      case 'other':
+        return 'Otro';
+      default:
+        return 'Mascota';
+    }
+  }
+
+  String _sexLabel(dynamic value) {
+    switch (value?.toString()) {
+      case 'female':
+        return 'Hembra';
+      case 'male':
+        return 'Macho';
+      case 'unknown':
+        return 'No especificado';
+      default:
+        return 'No informado';
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredPets {
+    final query = _search.text.trim().toLowerCase();
+    return _pets.where((pet) {
+      final speciesOk =
+          _speciesFilter == 'all' || pet['species'] == _speciesFilter;
+      final sexOk = _sexFilter == 'all' || pet['sex'] == _sexFilter;
+      final text =
+          '${pet['name'] ?? ''} ${pet['breed'] ?? ''} ${pet['description'] ?? ''}'
+              .toLowerCase();
+      return speciesOk && sexOk && (query.isEmpty || text.contains(query));
+    }).toList();
+  }
+
   @override
-  Widget build(BuildContext context) => _page('PET MATCH', 'Conocé mascotas y encontrá nuevas conexiones.', Icons.favorite_rounded,
-    _loading ? const Center(child: CircularProgressIndicator()) : _error != null ? _retry(_error!, _load) : _pets.isEmpty ? const _Empty(text: 'Todavía no hay otras mascotas publicadas. ¡Volvé pronto!') : ListView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: _pets.length, itemBuilder: (context, i) {
-      final p = _pets[i]; final photo = p['photo_url']?.toString();
-      return Card(color: Colors.white, clipBehavior: Clip.antiAlias, margin: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (photo != null && photo.isNotEmpty) Image.network(photo, height: 210, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 100, child: Icon(Icons.pets, size: 50))) else const SizedBox(height: 110, child: Icon(Icons.pets, size: 55, color: _muted)),
-        Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(p['name']?.toString() ?? 'Mascota', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _green)), Text('${p['species'] ?? 'Mascota'} · ${p['breed'] ?? 'Raza no especificada'} · ${p['sex'] ?? 'Sexo no informado'}', style: const TextStyle(color: _muted)), if ((p['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p['description'].toString())), const SizedBox(height: 10), Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: () => _like(p), icon: const Icon(Icons.favorite), label: const Text('Me gusta')))]))
-      ]));
-    }));
+  Widget build(BuildContext context) => _page(
+        'NOVIO/A',
+        'Descubrí mascotas de todo el país y generá nuevas conexiones.',
+        Icons.favorite_rounded,
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          FilledButton.icon(
+            onPressed: widget.onPublishPet,
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: const Text('Publicar mi mascota'),
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            const Center(child: CircularProgressIndicator())
+          else if (_error != null)
+            _retry(_error!, _load)
+          else ...[
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Buscar por nombre, raza o descripción',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _speciesFilter,
+              decoration: const InputDecoration(
+                  labelText: 'Especie', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(
+                    value: 'all', child: Text('Todas las especies')),
+                DropdownMenuItem(value: 'dog', child: Text('Perros')),
+                DropdownMenuItem(value: 'cat', child: Text('Gatos')),
+                DropdownMenuItem(value: 'other', child: Text('Otros')),
+              ],
+              onChanged: (value) =>
+                  setState(() => _speciesFilter = value ?? 'all'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _sexFilter,
+              decoration: const InputDecoration(
+                  labelText: 'Sexo', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('Cualquier sexo')),
+                DropdownMenuItem(value: 'female', child: Text('Hembra')),
+                DropdownMenuItem(value: 'male', child: Text('Macho')),
+                DropdownMenuItem(
+                    value: 'unknown', child: Text('No especificado')),
+              ],
+              onChanged: (value) => setState(() => _sexFilter = value ?? 'all'),
+            ),
+            const SizedBox(height: 14),
+            if (_filteredPets.isEmpty)
+              const _Empty(
+                  text:
+                      'No hay mascotas que coincidan con estos filtros. Probá otra búsqueda.'),
+            ..._filteredPets.map((p) {
+              final photo = p['photo_url']?.toString();
+              return Card(
+                color: Colors.white,
+                clipBehavior: Clip.antiAlias,
+                margin: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (photo != null && photo.isNotEmpty)
+                        Image.network(photo,
+                            height: 210,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                                height: 100, child: Icon(Icons.pets, size: 50)))
+                      else
+                        const SizedBox(
+                            height: 110,
+                            child: Icon(Icons.pets, size: 55, color: _muted)),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p['name']?.toString() ?? 'Mascota',
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: _green)),
+                              Text(
+                                  '${_speciesLabel(p['species'])}, ${p['breed'] ?? 'Raza no especificada'}, ${_sexLabel(p['sex'])}',
+                                  style: const TextStyle(color: _muted)),
+                              if ((p['description'] ?? '')
+                                  .toString()
+                                  .isNotEmpty)
+                                Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Text(p['description'].toString())),
+                              if ((p['province'] ?? '').toString().isNotEmpty ||
+                                  (p['locality'] ?? '').toString().isNotEmpty)
+                                Text(
+                                    'Ubicación: ${p['locality'] ?? ''}${(p['locality'] ?? '').toString().isNotEmpty && (p['province'] ?? '').toString().isNotEmpty ? ', ' : ''}${p['province'] ?? ''}',
+                                    style: const TextStyle(color: _muted)),
+                              if (p['has_pedigree'] == true)
+                                const Text('Pedigree: Sí'),
+                              if ((p['vaccination_status'] ?? 'No informado') !=
+                                  'No informado')
+                                Text('Vacunas: ${p['vaccination_status']}'),
+                              if ((p['deworming_status'] ?? 'No informado') !=
+                                  'No informado')
+                                Text(
+                                    'Desparasitación: ${p['deworming_status']}'),
+                              if (p['neutered'] != null)
+                                Text(
+                                    'Castración: ${p['neutered'] == true ? 'Sí' : 'No'}'),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: FilledButton.icon(
+                                  onPressed: () => _like(p),
+                                  icon: const Icon(Icons.favorite),
+                                  label: const Text('Me gusta'),
+                                ),
+                              ),
+                            ]),
+                      ),
+                    ]),
+              );
+            }),
+          ],
+        ]),
+      );
 }
 
 class PetShopScreen extends StatelessWidget {
   const PetShopScreen({super.key});
-  static const _items = [
-    ('Alimentación', 'Alimentos balanceados, snacks y opciones especiales', Icons.ramen_dining_rounded),
-    ('Paseo y transporte', 'Correas, pretales, collares y transportadoras', Icons.directions_walk_rounded),
-    ('Higiene y cuidado', 'Shampoo, cepillos, arena sanitaria y limpieza', Icons.cleaning_services_rounded),
-    ('Descanso y juego', 'Camas, mantas, juguetes y enriquecimiento', Icons.toys_rounded),
-  ];
   @override
-  Widget build(BuildContext context) => _page('PET SHOP', 'Productos para acompañar cada etapa de su vida.', Icons.shopping_bag_rounded, Column(children: [
-    Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: _mint, borderRadius: BorderRadius.circular(18)), child: const Text('Explorá categorías y encontrá comercios de Corrientes. Las compras y los pagos se coordinan directamente con cada vendedor; PET CONECTA no procesa pagos en esta etapa.', style: TextStyle(color: _green, height: 1.5))),
-    const SizedBox(height: 14), ..._items.map((item) => Card(color: Colors.white, child: ListTile(leading: CircleAvatar(backgroundColor: _mint, child: Icon(item.$3, color: _green)), title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(item.$2), trailing: const Icon(Icons.chevron_right), onTap: () async { final uri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${item.$1} para mascotas Corrientes Argentina'}); await launchUrl(uri, mode: LaunchMode.externalApplication); }))),
-    const SizedBox(height: 10), OutlinedButton.icon(onPressed: () => launchUrl(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': 'pet shop Corrientes Argentina'}), mode: LaunchMode.externalApplication), icon: const Icon(Icons.storefront), label: const Text('Buscar pet shops en Corrientes')),
-  ]));
+  Widget build(BuildContext context) =>
+      const BusinessDirectoryScreen(category: 'pet_shop');
 }
 
 class CommunityScreen extends StatefulWidget {
@@ -75,78 +277,685 @@ class CommunityScreen extends StatefulWidget {
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
+
 class _CommunityScreenState extends State<CommunityScreen> {
-  final _db = Supabase.instance.client; final _text = TextEditingController();
-  List<Map<String, dynamic>> _posts = []; bool _loading = true; bool _saving = false;
+  final _db = Supabase.instance.client;
+  final _text = TextEditingController();
+  List<Map<String, dynamic>> _posts = [];
+  bool _loading = true;
+  bool _saving = false;
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
-  void dispose() { _text.dispose(); super.dispose(); }
-  Future<void> _load() async { try { final rows = await _db.from('community_posts').select().eq('is_visible', true).order('created_at', ascending: false); if (!mounted) return; setState(() { _posts = List<Map<String, dynamic>>.from(rows); _loading = false; }); } catch (_) { if (mounted) setState(() => _loading = false); } }
-  Future<void> _publish() async { final user = _db.auth.currentUser; if (user == null) { _message('Iniciá sesión para publicar.'); return; } if (_text.text.trim().length < 5) { _message('Escribí un mensaje un poco más completo.'); return; } setState(() => _saving = true); try { await _db.from('community_posts').insert({'author_id': user.id, 'body': _text.text.trim()}); _text.clear(); await _load(); } catch (_) { _message('No se pudo publicar. Verificá que esté aplicada la migración 004.'); } finally { if (mounted) setState(() => _saving = false); } }
-  void _message(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
-  @override
-  Widget build(BuildContext context) => _page(
-    'COMUNIDAD',
-    'Un espacio para compartir, aprender y ayudarnos.',
-    Icons.groups_rounded,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          color: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Compartí con la comunidad', style: TextStyle(fontWeight: FontWeight.bold, color: _green)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _text,
-                  maxLines: 3,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(hintText: 'Contanos una historia, consulta o consejo...', border: OutlineInputBorder()),
-                ),
-                FilledButton(onPressed: _saving ? null : _publish, child: Text(_saving ? 'Publicando...' : 'Publicar')),
-              ],
-            ),
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await _db
+          .from('community_posts')
+          .select()
+          .eq('is_visible', true)
+          .order('created_at', ascending: false);
+      if (!mounted) return;
+      setState(() {
+        _posts = List<Map<String, dynamic>>.from(rows);
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _message('No se pudo cargar Comunidad: $error');
+    }
+  }
+
+  Future<void> _publish() async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      _message('Iniciá sesión para publicar.');
+      return;
+    }
+    if (_text.text.trim().length < 5) {
+      _message('Escribí un mensaje un poco más completo.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _db
+          .from('community_posts')
+          .insert({'author_id': user.id, 'body': _text.text.trim()});
+      _text.clear();
+      await _load();
+    } catch (error) {
+      _message('No se pudo publicar: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editPost(Map<String, dynamic> post) async {
+    final user = _db.auth.currentUser;
+    if (user == null || post['author_id'] != user.id) {
+      _message('Solo podés editar tus propias publicaciones.');
+      return;
+    }
+
+    final controller = TextEditingController(
+      text: post['body']?.toString() ?? '',
+    );
+    final editedText = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Editar publicación'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            hintText: 'Escribí tu publicación...',
+            border: OutlineInputBorder(),
           ),
         ),
-        const SizedBox(height: 12),
-        if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (_posts.isEmpty)
-          const _Empty(text: 'Todavía no hay publicaciones. ¡Podés iniciar la conversación!')
-        else
-          ..._posts.map((p) => Card(
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p['body']?.toString() ?? '', style: const TextStyle(fontSize: 15, height: 1.45)),
-                  const SizedBox(height: 8),
-                  Text(_date(p['created_at']), style: const TextStyle(color: _muted, fontSize: 12)),
-                ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (editedText == null || !mounted) return;
+    final body = editedText.trim();
+    if (body.length < 5) {
+      _message('La publicación debe tener al menos 5 caracteres.');
+      return;
+    }
+
+    try {
+      final updated = await _db
+          .from('community_posts')
+          .update({
+            'body': body,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', post['id'])
+          .eq('author_id', user.id)
+          .select('id');
+      if (updated.isEmpty) {
+        _message('No se pudo editar la publicación.');
+        return;
+      }
+      await _load();
+      if (mounted) _message('Publicación actualizada.');
+    } catch (error) {
+      _message('No se pudo editar la publicación: $error');
+    }
+  }
+
+  Future<void> _deleteOwnPost(Map<String, dynamic> post) async {
+    final user = _db.auth.currentUser;
+    if (user == null || post['author_id'] != user.id) {
+      _message('Solo podés eliminar tus propias publicaciones.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar publicación'),
+        content: const Text('¿Querés eliminar esta publicación?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final deleted = await _db
+          .from('community_posts')
+          .delete()
+          .eq('id', post['id'])
+          .eq('author_id', user.id)
+          .select('id');
+      if (deleted.isEmpty) {
+        _message('No se pudo eliminar la publicación.');
+        return;
+      }
+      await _load();
+      if (mounted) _message('Publicación eliminada.');
+    } catch (error) {
+      _message('No se pudo eliminar la publicación: $error');
+    }
+  }
+
+  void _message(String s) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+  @override
+  Widget build(BuildContext context) => _page(
+        'COMUNIDAD',
+        'Un espacio para compartir, aprender y ayudarnos.',
+        Icons.groups_rounded,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('Compartí con la comunidad',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, color: _green)),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _text,
+                      maxLines: 3,
+                      maxLength: 1000,
+                      decoration: const InputDecoration(
+                          hintText:
+                              'Contanos una historia, consulta o consejo...',
+                          border: OutlineInputBorder()),
+                    ),
+                    FilledButton(
+                        onPressed: _saving ? null : _publish,
+                        child: Text(_saving ? 'Publicando...' : 'Publicar')),
+                  ],
+                ),
               ),
             ),
-          )),
-      ],
-    ),
-  );
+            const SizedBox(height: 12),
+            if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else if (_posts.isEmpty)
+              const _Empty(
+                  text:
+                      'Todavía no hay publicaciones. ¡Podés iniciar la conversación!')
+            else
+              ..._posts.map((p) => Card(
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p['body']?.toString() ?? '',
+                              style:
+                                  const TextStyle(fontSize: 15, height: 1.45)),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _date(p['created_at']),
+                                  style: const TextStyle(
+                                    color: _muted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              if (p['author_id'] == _db.auth.currentUser?.id) ...[
+                                IconButton(
+                                  tooltip: 'Editar publicación',
+                                  onPressed: () => _editPost(p),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  tooltip: 'Eliminar publicación',
+                                  onPressed: () => _deleteOwnPost(p),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  )),
+          ],
+        ),
+      );
 }
 
-class AdminScreen extends StatefulWidget { const AdminScreen({super.key}); @override State<AdminScreen> createState() => _AdminScreenState(); }
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({super.key});
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
 class _AdminScreenState extends State<AdminScreen> {
-  final _db = Supabase.instance.client; bool _loading = true; bool _allowed = false; Map<String, int> _counts = {};
-  @override void initState() { super.initState(); _check(); }
-  Future<void> _check() async { try { final id = _db.auth.currentUser?.id; if (id == null) throw Exception(); final row = await _db.from('platform_admins').select('user_id').eq('user_id', id).maybeSingle(); if (row == null) { if (mounted) setState(() { _loading = false; _allowed = false; }); return; } final tables = ['profiles', 'pets', 'adoptions', 'lost_found_reports', 'community_posts']; final values = <String, int>{}; for (final t in tables) { try { final result = await _db.from(t).select('id'); values[t] = result.length; } catch (_) { values[t] = -1; } } if (mounted) setState(() { _counts = values; _allowed = true; _loading = false; }); } catch (_) { if (mounted) setState(() { _loading = false; _allowed = false; }); } }
-  @override Widget build(BuildContext context) => _page('ADMINISTRACIÓN', 'Panel privado de gestión de PET CONECTA.', Icons.admin_panel_settings_rounded, _loading ? const Center(child: CircularProgressIndicator()) : !_allowed ? const _Empty(text: 'Esta cuenta no tiene permisos de administración. El acceso se habilita agregando su UUID a platform_admins en Supabase.') : Column(children: [..._counts.entries.map((e) => Card(color: Colors.white, child: ListTile(leading: const Icon(Icons.analytics_outlined, color: _green), title: Text(e.key), trailing: Text(e.value < 0 ? 'Sin acceso' : '${e.value}', style: const TextStyle(fontWeight: FontWeight.bold))))), const Text('Revisá reportes y contenido antes de tomar medidas. Las políticas de seguridad de Supabase controlan el acceso a los datos.', style: TextStyle(color: _muted, height: 1.5))]));
+  final _db = Supabase.instance.client;
+  bool _loading = true;
+  bool _allowed = false;
+  bool _working = false;
+  Map<String, int> _counts = {};
+  String? _section;
+  List<Map<String, dynamic>> _items = [];
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _loading = true;
+    });
+    try {
+      final id = _db.auth.currentUser?.id;
+      if (id == null) throw Exception('Iniciá sesión nuevamente.');
+      final row = await _db
+          .from('admin_users')
+          .select('user_id')
+          .eq('user_id', id)
+          .maybeSingle();
+      if (row == null) {
+        if (mounted)
+          setState(() {
+            _allowed = false;
+            _loading = false;
+          });
+        return;
+      }
+      final raw = await _db.rpc('admin_dashboard_counts');
+      final values = Map<String, int>.from((raw as Map)
+          .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
+      if (mounted)
+        setState(() {
+          _counts = values;
+          _allowed = true;
+          _loading = false;
+        });
+    } catch (e) {
+      if (mounted)
+        setState(() {
+          _allowed = false;
+          _loading = false;
+        });
+      _message('No se pudo cargar Administración: $e');
+    }
+  }
+
+  Future<void> _openSection(String section) async {
+    setState(() {
+      _section = section;
+      _items = [];
+      _loadError = null;
+      _working = true;
+    });
+    try {
+      List<dynamic> rows;
+      switch (section) {
+        case 'businesses':
+          rows = await _db
+              .from('businesses')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
+        case 'community_posts':
+          rows = await _db
+              .from('community_posts')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
+        case 'adoptions':
+          rows = await _db
+              .from('adoptions')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
+        default:
+          rows = await _db
+              .from('lost_found_reports')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+      }
+      if (mounted)
+        setState(() {
+          _items = List<Map<String, dynamic>>.from(rows);
+          _working = false;
+        });
+    } catch (e) {
+      if (mounted)
+        setState(() {
+          _loadError = e.toString();
+          _working = false;
+        });
+    }
+  }
+
+  Future<void> _businessStatus(Map<String, dynamic> item, String status) async {
+    final id = item['id'];
+    if (id == null) return;
+    setState(() => _working = true);
+    try {
+      await _db.from('businesses').update({'status': status}).eq('id', id);
+      _message(
+          status == 'approved' ? 'Comercio aprobado.' : 'Comercio rechazado.');
+      await _openSection('businesses');
+      await _refreshCounts();
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo actualizar el comercio: $e');
+    }
+  }
+
+  Future<void> _removePost(Map<String, dynamic> item) async {
+    final id = item['id'];
+    if (id == null) return;
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('Eliminar publicación'),
+              content: const Text(
+                  '¿Querés eliminar esta publicación de Comunidad? Esta acción no se puede deshacer.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancelar')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Eliminar'))
+              ],
+            ));
+    if (ok != true) return;
+    setState(() => _working = true);
+    try {
+      await _db.from('community_posts').delete().eq('id', id);
+      _message('Publicación eliminada.');
+      await _openSection('community_posts');
+      await _refreshCounts();
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo eliminar la publicación: $e');
+    }
+  }
+
+  Future<void> _refreshCounts() async {
+    try {
+      final raw = await _db.rpc('admin_dashboard_counts');
+      final values = Map<String, int>.from((raw as Map)
+          .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
+      if (mounted) setState(() => _counts = values);
+    } catch (_) {
+      /* El panel conserva los últimos totales si falla la actualización. */
+    }
+  }
+
+  String _label(String key) {
+    const labels = {
+      'businesses': 'Veterinarias, PET SHOP y servicios',
+      'community_posts': 'Publicaciones de Comunidad',
+      'adoptions': 'Publicaciones de Adopciones',
+      'lost_found_reports': 'Mascotas perdidas y encontradas'
+    };
+    return labels[key] ?? key;
+  }
+
+  String _itemTitle(Map<String, dynamic> item) => (item['name'] ??
+          item['title'] ??
+          item['pet_name'] ??
+          item['body'] ??
+          item['description'] ??
+          'Registro')
+      .toString();
+
+  @override
+  Widget build(BuildContext context) => _page(
+        'ADMINISTRACIÓN',
+        'Panel privado de gestión de PET CONECTA.',
+        Icons.admin_panel_settings_rounded,
+        _loading
+            ? const Center(child: CircularProgressIndicator())
+            : !_allowed
+                ? const _Empty(
+                    text:
+                        'Esta cuenta no tiene permisos de administración. El acceso debe habilitarlo un administrador del sistema.')
+                : _section == null
+                    ? _dashboard()
+                    : _sectionView(),
+      );
+
+  Widget _dashboard() =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(
+              child: Text('Resumen general',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: _green))),
+          IconButton(
+              tooltip: 'Actualizar',
+              onPressed: _check,
+              icon: const Icon(Icons.refresh))
+        ]),
+        ..._counts.entries.map((e) => Card(
+            color: Colors.white,
+            child: ListTile(
+                leading: const Icon(Icons.analytics_outlined, color: _green),
+                title: Text(_label(e.key)),
+                trailing: Text('${e.value}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 17))))),
+        const SizedBox(height: 12),
+        const Text('Gestión de contenidos',
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.bold, color: _green)),
+        const SizedBox(height: 8),
+        _adminAction(
+            Icons.storefront_outlined,
+            'Comercios',
+            'Aprobar o rechazar veterinarias, PET SHOP y servicios.',
+            () => _openSection('businesses')),
+        _adminAction(
+            Icons.forum_outlined,
+            'Comunidad',
+            'Revisar y eliminar publicaciones inapropiadas.',
+            () => _openSection('community_posts')),
+        _adminAction(
+            Icons.volunteer_activism_outlined,
+            'Adopciones',
+            'Consultar publicaciones de adopción.',
+            () => _openSection('adoptions')),
+        _adminAction(
+            Icons.pets_outlined,
+            'Mascotas perdidas',
+            'Consultar reportes publicados.',
+            () => _openSection('lost_found_reports')),
+        const SizedBox(height: 8),
+        const Text(
+            'Las publicaciones de Adopciones y Mascotas perdidas siguen siendo directas, sin aprobación previa.',
+            style: TextStyle(color: _muted, height: 1.4)),
+      ]);
+
+  Widget _adminAction(
+          IconData icon, String title, String subtitle, VoidCallback action) =>
+      Card(
+        color: Colors.white,
+        child: ListTile(
+            leading: Icon(icon, color: _green, size: 28),
+            title: Text(title,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _working ? null : action),
+      );
+
+  Widget _sectionView() =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          IconButton(
+              onPressed:
+                  _working ? null : () => setState(() => _section = null),
+              icon: const Icon(Icons.arrow_back)),
+          Expanded(
+              child: Text(_label(_section!),
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: _green))),
+          IconButton(
+              onPressed: _working ? null : () => _openSection(_section!),
+              icon: const Icon(Icons.refresh))
+        ]),
+        if (_working)
+          const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()))
+        else if (_loadError != null)
+          _Empty(text: 'No se pudo cargar esta sección: $_loadError')
+        else if (_items.isEmpty)
+          const _Empty(text: 'No hay registros para mostrar.')
+        else
+          ..._items.map((item) {
+            final status = item['status']?.toString() ??
+                item['is_visible']?.toString() ??
+                'Publicado';
+            return Card(
+                color: Colors.white,
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_itemTitle(item),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: _green,
+                                  fontSize: 16)),
+                          if ((item['description'] ?? item['body'] ?? '')
+                              .toString()
+                              .isNotEmpty)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 5),
+                                child: Text(
+                                    (item['description'] ?? item['body'])
+                                        .toString(),
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis)),
+                          const SizedBox(height: 6),
+                          Text('Estado: $status',
+                              style:
+                                  const TextStyle(color: _muted, fontSize: 12)),
+                          if (_section == 'businesses' && status == 'pending')
+                            Wrap(spacing: 8, children: [
+                              TextButton.icon(
+                                  onPressed: _working
+                                      ? null
+                                      : () => _businessStatus(item, 'approved'),
+                                  icon: const Icon(Icons.check_circle_outline),
+                                  label: const Text('Aprobar')),
+                              TextButton.icon(
+                                  onPressed: _working
+                                      ? null
+                                      : () => _businessStatus(item, 'rejected'),
+                                  icon: const Icon(Icons.cancel_outlined),
+                                  label: const Text('Rechazar'))
+                            ]),
+                          if (_section == 'community_posts')
+                            Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                    onPressed: _working
+                                        ? null
+                                        : () => _removePost(item),
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: const Text('Eliminar'))),
+                        ])));
+          }),
+      ]);
 }
 
-Widget _page(String title, String subtitle, IconData icon, Widget child) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(gradient: const LinearGradient(colors: [_green, Color(0xFF23845B)]), borderRadius: BorderRadius.circular(22)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: const Color(0xFFC6A66B), size: 34), const SizedBox(height: 12), Text(title, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text(subtitle, style: const TextStyle(color: Colors.white, height: 1.4))])), const SizedBox(height: 18), child])));
-Widget _retry(String text, Future<void> Function() retry) => Column(children: [Text(text, textAlign: TextAlign.center), const SizedBox(height: 10), OutlinedButton(onPressed: retry, child: const Text('Reintentar'))]);
-class _Empty extends StatelessWidget { final String text; const _Empty({required this.text}); @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: _mint, borderRadius: BorderRadius.circular(16)), child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: _green, height: 1.5))); }
-String _date(dynamic value) { final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal(); if (d == null) return ''; return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}'; }
+Widget _page(String title, String subtitle, IconData icon, Widget child) =>
+    SafeArea(
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                              colors: [_green, Color(0xFF23845B)]),
+                          borderRadius: BorderRadius.circular(22)),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icon,
+                                color: const Color(0xFFC6A66B), size: 34),
+                            const SizedBox(height: 12),
+                            Text(title,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Text(subtitle,
+                                style: const TextStyle(
+                                    color: Colors.white, height: 1.4))
+                          ])),
+                  const SizedBox(height: 18),
+                  child
+                ])));
+Widget _retry(String text, Future<void> Function() retry) => Column(children: [
+      Text(text, textAlign: TextAlign.center),
+      const SizedBox(height: 10),
+      OutlinedButton(onPressed: retry, child: const Text('Reintentar'))
+    ]);
+
+class _Empty extends StatelessWidget {
+  final String text;
+  const _Empty({required this.text});
+  @override
+  Widget build(BuildContext context) => Container(
+      padding: const EdgeInsets.all(22),
+      decoration:
+          BoxDecoration(color: _mint, borderRadius: BorderRadius.circular(16)),
+      child: Text(text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _green, height: 1.5)));
+}
+
+String _date(dynamic value) {
+  final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (d == null) return '';
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}

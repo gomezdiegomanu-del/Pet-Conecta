@@ -1,4 +1,4 @@
-﻿name: pet_conecta
+name: pet_conecta
 description: PET CONECTA - plataforma para mascotas y servicios.
 publish_to: "none"
 version: 0.2.1+4
@@ -17,3 +17,5 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/

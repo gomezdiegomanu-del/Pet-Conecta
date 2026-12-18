@@ -16,6 +16,10 @@ const gold = Color(0xFFC6A66B);
 const ink = Color(0xFF24342D);
 const muted = Color(0xFF78847D);
 
+ImageProvider<Object> _sectionImage(String path) {
+  if (path.startsWith('assets/')) return AssetImage(path);
+  return NetworkImage(path);
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,27 +28,29 @@ Future<void> main() async {
   const publishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
-  bool supabaseInitialized = false;
-
-  if (url.isNotEmpty && publishableKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: url,
-      publishableKey: publishableKey,
-    );
-    supabaseInitialized = true;
+  try {
+    if (url.isEmpty || publishableKey.isEmpty) {
+      supabaseInitializationError =
+          'Falta configurar la URL o la clave pública de Supabase.';
+    } else {
+      await Supabase.initialize(
+        url: url,
+        publishableKey: publishableKey,
+      );
+      supabaseInitialized = true;
+      supabaseInitializationError = null;
+    }
+  } catch (error) {
+    supabaseInitialized = false;
+    supabaseInitializationError =
+        'No se pudo iniciar la conexión con Supabase: $error';
   }
 
-  runApp(
-    PetConectaApp(supabaseInitialized: supabaseInitialized),
-  );
+  runApp(const PetConectaApp());
 }
-class PetConectaApp extends StatelessWidget {
-  final bool supabaseInitialized;
 
-  const PetConectaApp({
-    super.key,
-    this.supabaseInitialized = false,
-  });
+class PetConectaApp extends StatelessWidget {
+  const PetConectaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -60,16 +66,49 @@ class PetConectaApp extends StatelessWidget {
           surface: cream,
         ),
         fontFamily: 'Roboto',
+        textTheme: const TextTheme(
+          displayLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -0.6),
+          displayMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.4),
+          headlineLarge: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2, letterSpacing: -0.2),
+          headlineMedium: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, height: 1.2),
+          titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.25),
+          titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.3),
+          titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3),
+          bodyLarge: TextStyle(fontSize: 15, height: 1.45),
+          bodyMedium: TextStyle(fontSize: 14, height: 1.4),
+          bodySmall: TextStyle(fontSize: 12, height: 1.35),
+          labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+          labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+        ).apply(bodyColor: ink, displayColor: ink),
+        appBarTheme: const AppBarTheme(
+          titleTextStyle: TextStyle(color: forest, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 0.2),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          labelStyle: const TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600),
+          hintStyle: const TextStyle(color: muted, fontSize: 13),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: mint)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: mint)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: emerald, width: 1.6)),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: forest,
+            foregroundColor: Colors.white,
+            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
       ),
       home: AuthGate(
-        supabaseInitialized: supabaseInitialized,
-        homeBuilder: (context) => const HomeShell(),
-      ),
+  homeBuilder: (context) => const HomeShell(),
+),
     );
   }
 }
-
-
 
 class PetSection {
   final String title;
@@ -78,6 +117,7 @@ class PetSection {
   final IconData icon;
   final List<String> features;
   final String imageUrl;
+  final bool showImage;
 
   const PetSection({
     required this.title,
@@ -86,6 +126,7 @@ class PetSection {
     required this.icon,
     required this.features,
     required this.imageUrl,
+    this.showImage = true,
   });
 }
 
@@ -95,19 +136,19 @@ const sections = <PetSection>[
     subtitle: 'Todo para tu mascota',
     description: 'Bienvenido a PET CONECTA.',
     icon: Icons.home_rounded,
-    imageUrl: 'https://images.pexels.com/photos/30880526/pexels-photo-30880526.jpeg?auto=compress&cs=tinysrgb&w=1200',
+    imageUrl: 'assets/images/inicio.jpg',
     features: [],
   ),
   PetSection(
-    title: 'PET MATCH',
+    title: 'NOVIO/A',
     subtitle: 'Nuevas conexiones',
-    description: 'Encontrá compañeros compatibles para tu mascota.',
+    description: 'Descubrí mascotas y conectá con personas de todo el país.',
     icon: Icons.favorite_rounded,
-    imageUrl: 'https://images.pexels.com/photos/27356089/pexels-photo-27356089.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/novio_a.jpg',
     features: [
       'Descubrir mascotas',
       'Preferencias de búsqueda',
-      'Me gusta y coincidencias',
+      'Intereses y conexiones',
     ],
   ),
   PetSection(
@@ -115,7 +156,7 @@ const sections = <PetSection>[
     subtitle: 'Cuidamos su salud',
     description: 'Encontrá profesionales y centros veterinarios.',
     icon: Icons.medical_services_rounded,
-    imageUrl: 'https://images.pexels.com/photos/7121992/pexels-photo-7121992.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/veterinaria.jpg',
     features: [
       'Buscar veterinarias',
       'Consultar profesionales',
@@ -127,7 +168,7 @@ const sections = <PetSection>[
     subtitle: 'Todo lo que necesita',
     description: 'Productos para el cuidado y bienestar animal.',
     icon: Icons.shopping_bag_rounded,
-    imageUrl: 'https://images.pexels.com/photos/29261220/pexels-photo-29261220.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/pet_shop.jpg',
     features: [
       'Alimentos',
       'Accesorios',
@@ -139,7 +180,7 @@ const sections = <PetSection>[
     subtitle: 'Profesionales cerca tuyo',
     description: 'Servicios especializados para tus mascotas.',
     icon: Icons.pets_rounded,
-    imageUrl: 'https://images.pexels.com/photos/30908864/pexels-photo-30908864.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/servicios_veterinarios.png',
     features: [
       'Peluquerías',
       'Paseadores',
@@ -151,7 +192,7 @@ const sections = <PetSection>[
     subtitle: 'Ayudemos a que vuelvan a casa',
     description: 'Publicá y encontrá avisos de mascotas perdidas o encontradas.',
     icon: Icons.search_rounded,
-    imageUrl: 'https://images.pexels.com/photos/27356089/pexels-photo-27356089.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/mascotas_perdidas.jpg',
     features: [
       'Publicaciones',
       'Historias de mascotas',
@@ -163,7 +204,7 @@ const sections = <PetSection>[
     subtitle: 'Cambiar una vida',
     description: 'Conocé mascotas que buscan un hogar responsable.',
     icon: Icons.volunteer_activism_rounded,
-    imageUrl: 'https://images.pexels.com/photos/30880526/pexels-photo-30880526.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/adopciones.jpg',
     features: [
       'Mascotas en adopción',
       'Refugios y rescatistas',
@@ -175,7 +216,7 @@ const sections = <PetSection>[
     subtitle: 'Tu espacio personal',
     description: 'Administrá tu cuenta y los perfiles de tus mascotas.',
     icon: Icons.person_rounded,
-    imageUrl: 'https://images.pexels.com/photos/30908864/pexels-photo-30908864.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/mi_perfil.jpg',
     features: [
       'Mis datos',
       'Mis mascotas',
@@ -187,7 +228,7 @@ const sections = <PetSection>[
     subtitle: 'Una comunidad que conecta',
     description: 'Compartí experiencias y conectá con otras familias.',
     icon: Icons.groups_rounded,
-    imageUrl: 'https://images.pexels.com/photos/27356089/pexels-photo-27356089.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/comunidad.jpg',
     features: ['Publicaciones', 'Historias de mascotas', 'Consejos y consultas'],
   ),
   PetSection(
@@ -195,7 +236,7 @@ const sections = <PetSection>[
     subtitle: 'Gestión de la plataforma',
     description: 'Herramientas privadas para administrar PET CONECTA.',
     icon: Icons.admin_panel_settings_rounded,
-    imageUrl: 'https://images.pexels.com/photos/30908864/pexels-photo-30908864.jpeg?auto=compress&cs=tinysrgb&w=900',
+    imageUrl: 'assets/images/administracion.jpg',
     features: ['Indicadores', 'Moderación', 'Gestión de contenidos'],
   ),
 ];
@@ -209,6 +250,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int selected = 0;
+  bool _openPetFormOnProfile = false;
 
   int get navigationIndex {
     if (selected == 0) return 0;
@@ -284,7 +326,7 @@ class _HomeShellState extends State<HomeShell> {
       body: selected == 0
           ? buildHome()
           : selected == 1
-              ? const PetMatchScreen()
+              ? PetMatchScreen(onPublishPet: () => setState(() { selected = 7; _openPetFormOnProfile = true; }))
               : selected == 2
                   ? const VeterinaryServicesScreen()
                   : selected == 3
@@ -296,7 +338,7 @@ class _HomeShellState extends State<HomeShell> {
                               : selected == 6
                                   ? const AdoptionsScreen()
                                   : selected == 7
-                                      ? const ProfileScreen()
+                                      ? ProfileScreen(openAddPetOnStart: _openPetFormOnProfile, onAddPetFormOpened: () { _openPetFormOnProfile = false; })
                                       : selected == 8
                                           ? const CommunityScreen()
                                           : selected == 9
@@ -316,7 +358,7 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.favorite_border_rounded),
             selectedIcon: Icon(Icons.favorite_rounded),
-            label: 'Match',
+            label: 'Conexiones',
           ),
           NavigationDestination(
             icon: Icon(Icons.pets_outlined),
@@ -345,10 +387,10 @@ class _HomeShellState extends State<HomeShell> {
             decoration: BoxDecoration(
               color: forest,
               image: DecorationImage(
-                image: NetworkImage(sections[0].imageUrl, headers: const {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36', 'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}),
+                image: _sectionImage(sections[0].imageUrl),
                 fit: BoxFit.cover,
                 colorFilter: ColorFilter.mode(
-                  forest.withValues(alpha: 0.78),
+                  forest.withValues(alpha: 0.16),
                   BlendMode.darken,
                 ),
               ),
@@ -419,7 +461,7 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                       ),
                       child: const Text(
-                        'Explorar PET MATCH',
+                        'Explorar NOVIO/A',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -430,29 +472,26 @@ class _HomeShellState extends State<HomeShell> {
           ),
           const SizedBox(height: 28),
           Row(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    const Expanded(
-      child: Text(
-        'Descubrí todo lo que PET CONECTA tiene para vos',
-        style: TextStyle(
-          color: ink,
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    ),
-    const SizedBox(width: 10),
-    Text(
-      '9 secciones',
-      style: TextStyle(
-        color: muted,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  ],
-),
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Explorá nuestros módulos',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '9 secciones',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 15),
           GridView.builder(
             shrinkWrap: true,
@@ -529,14 +568,23 @@ class _HomeShellState extends State<HomeShell> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: forest,
-              image: DecorationImage(
-                image: NetworkImage(section.imageUrl, headers: const {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36', 'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(
-                  forest.withValues(alpha: 0.78),
-                  BlendMode.darken,
-                ),
-              ),
+              image: section.showImage
+                  ? DecorationImage(
+                      image: _sectionImage(section.imageUrl),
+                      fit: BoxFit.cover,
+                      colorFilter: ColorFilter.mode(
+                        forest.withValues(alpha: 0.18),
+                        BlendMode.darken,
+                      ),
+                    )
+                  : null,
+              gradient: section.showImage
+                  ? null
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [forest, emerald, Color(0xFF123A2E)],
+                    ),
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
@@ -557,8 +605,9 @@ class _HomeShellState extends State<HomeShell> {
                   section.title,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 27,
+                    fontSize: 28,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.35,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -589,7 +638,7 @@ class _HomeShellState extends State<HomeShell> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: const Color(0xFFE8EAE3)),
+                border: Border.all(color: Colors.transparent),
               ),
               child: Row(
                 children: [
@@ -630,9 +679,9 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  '¡Estamos preparando algo especial! Muy pronto vas a '
-                  'poder disfrutar de nuevas herramientas y servicios '
-                  'para vos y tu compañero de cuatro patas.',
+                  'Este módulo ya tiene su estructura visual. '
+                  'En las próximas etapas incorporaremos sus '
+                  'funciones, formularios y conexión con la base de datos.',
                   style: TextStyle(
                     color: ink,
                     fontSize: 13,
@@ -670,7 +719,7 @@ class ModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: forest,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -679,16 +728,24 @@ class ModuleCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: forest,
-            image: DecorationImage(
-              image: NetworkImage(section.imageUrl, headers: const {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36', 'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'}),
-              fit: BoxFit.cover,
-              colorFilter: ColorFilter.mode(
-                forest.withValues(alpha: 0.68),
-                BlendMode.darken,
-              ),
-            ),
+            image: section.showImage
+                ? DecorationImage(
+                    image: _sectionImage(section.imageUrl),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      forest.withValues(alpha: 0.12),
+                      BlendMode.darken,
+                    ),
+                  )
+                : null,
+            gradient: section.showImage
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [forest, emerald, Color(0xFF123A2E)],
+                  ),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE8EAE3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -702,8 +759,9 @@ class ModuleCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: 0.25,
                   shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
                 ),
               ),
@@ -714,7 +772,8 @@ class ModuleCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
                   shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
                 ),
               ),

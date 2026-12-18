@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'argentina_locations.dart';
 
 const _lfForest = Color(0xFF174B3A);
 const _lfEmerald = Color(0xFF23845B);
@@ -61,7 +62,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _message('No se pudieron cargar los avisos. Verificá que esté aplicada la migración SQL.');
+      _message('No se pudieron cargar los avisos: $error');
     }
   }
 
@@ -70,7 +71,7 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     return _reports.where((report) {
       final typeOk = _typeFilter == 'all' || report['report_type'] == _typeFilter;
       final speciesOk = _speciesFilter == 'all' || report['species'] == _speciesFilter;
-      final text = '${report['pet_name'] ?? ''} ${report['breed'] ?? ''} ${report['neighborhood'] ?? ''} ${report['city'] ?? ''}'.toLowerCase();
+      final text = '${report['pet_name'] ?? ''} ${report['breed'] ?? ''} ${report['neighborhood'] ?? ''} ${report['city'] ?? ''} ${report['province'] ?? ''}'.toLowerCase();
       return typeOk && speciesOk && (query.isEmpty || text.contains(query));
     }).toList();
   }
@@ -96,27 +97,28 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
     return _client.storage.from('pet-photos').getPublicUrl(path);
   }
 
-  Future<void> _openPublishForm({Map<String, dynamic>? report}) async {
+  Future<void> _openPublishForm() async {
     if (_client.auth.currentUser == null) {
       _message('Iniciá sesión para publicar un aviso.');
       return;
     }
     final formKey = GlobalKey<FormState>();
-    final name = TextEditingController(text: report?['pet_name']?.toString() ?? '');
-    final breed = TextEditingController(text: report?['breed']?.toString() ?? '');
-    final neighborhood = TextEditingController(text: report?['neighborhood']?.toString() ?? '');
-    final city = TextEditingController(text: report?['city']?.toString() ?? 'Corrientes');
-    final phone = TextEditingController(text: report?['contact_phone']?.toString() ?? '');
-    final description = TextEditingController(text: report?['description']?.toString() ?? '');
-    String reportType = report?['report_type']?.toString() == 'found' ? 'found' : 'lost';
-    String species = ['dog', 'cat', 'other'].contains(report?['species']) ? report!['species'].toString() : 'dog';
-    DateTime reportDate = DateTime.tryParse(report?['event_date']?.toString() ?? '') ?? DateTime.now();
+    final name = TextEditingController();
+    final breed = TextEditingController();
+    final neighborhood = TextEditingController();
+    final city = TextEditingController();
+    String? province;
+    final phone = TextEditingController();
+    final description = TextEditingController();
+    String reportType = 'lost';
+    String species = 'dog';
+    DateTime reportDate = DateTime.now();
     XFile? photo;
-    String? existingPhotoUrl = report?['photo_url']?.toString();
     bool saving = false;
-String? publishError;
+    bool published = false;
 
-    await showModalBottomSheet<void>(
+    try {
+      await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: _lfCream,
@@ -133,7 +135,7 @@ String? publishError;
                 children: [
                   Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
                   const SizedBox(height: 18),
-                  Text(report == null ? 'Publicar un aviso' : 'Editar aviso', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _lfForest)),
+                  const Text('Publicar un aviso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _lfForest)),
                   const SizedBox(height: 6),
                   const Text('Compartí información clara para ayudar a encontrarla.', style: TextStyle(color: _lfMuted)),
                   const SizedBox(height: 18),
@@ -163,6 +165,15 @@ String? publishError;
                   const SizedBox(height: 12),
                   _field(city, 'Ciudad', required: true),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: province,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Provincia', border: OutlineInputBorder()),
+                    items: argentinaProvinces.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                    onChanged: (value) => setSheetState(() => province = value),
+                    validator: (value) => value == null ? 'Elegí una provincia' : null,
+                  ),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final picked = await showDatePicker(
@@ -172,7 +183,9 @@ String? publishError;
                         lastDate: DateTime.now(),
                         helpText: reportType == 'lost' ? '¿Cuándo se perdió?' : '¿Cuándo fue encontrada?',
                       );
-                      if (picked != null) setSheetState(() => reportDate = picked);
+                      if (picked != null && sheetContext.mounted) {
+                        setSheetState(() => reportDate = picked);
+                      }
                     },
                     icon: const Icon(Icons.calendar_today_outlined),
                     label: Text('Fecha: ${reportDate.day.toString().padLeft(2, '0')}/${reportDate.month.toString().padLeft(2, '0')}/${reportDate.year}'),
@@ -185,86 +198,53 @@ String? publishError;
                   OutlinedButton.icon(
                     onPressed: () async {
                       final selected = await _pickPhoto();
-                      if (selected != null) setSheetState(() => photo = selected);
+                      if (selected != null && sheetContext.mounted) {
+                        setSheetState(() => photo = selected);
+                      }
                     },
                     icon: const Icon(Icons.add_a_photo_outlined),
-                    label: Text(photo != null || (existingPhotoUrl != null && existingPhotoUrl!.isNotEmpty) ? 'Cambiar foto' : 'Agregar foto (recomendado)'),
+                    label: Text(photo == null ? 'Agregar foto (recomendado)' : 'Cambiar foto'),
                   ),
                   if (photo != null) ...[
                     const SizedBox(height: 8),
                     ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(photo!.path), height: 150, width: double.infinity, fit: BoxFit.cover)),
-                  ] else if (existingPhotoUrl != null && existingPhotoUrl!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(existingPhotoUrl!, height: 150, width: double.infinity, fit: BoxFit.cover)),
                   ],
                   const SizedBox(height: 16),
-                                    if (publishError != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.red.shade300),
-                      ),
-                      child: Text(
-                        publishError!,
-                        style: TextStyle(color: Colors.red.shade900),
-                      ),
-                    ),
-                  ],
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: saving ? null : () async {
                         if (!formKey.currentState!.validate()) return;
-                        setSheetState(() {
-  saving = true;
-  publishError = null;
-});
+                        setSheetState(() => saving = true);
                         try {
                           final user = _client.auth.currentUser!;
-                          final String? photoUrl = photo != null
-                              ? await _uploadPhoto(photo!, user.id)
-                              : existingPhotoUrl;
-                          final data = <String, dynamic>{
+                          String? photoUrl;
+                          if (photo != null) photoUrl = await _uploadPhoto(photo!, user.id);
+                          await _client.from('lost_found_reports').insert({
+                            'reporter_id': user.id,
                             'report_type': reportType,
                             'species': species,
                             'pet_name': name.text.trim().isEmpty ? null : name.text.trim(),
                             'breed': breed.text.trim(),
                             'neighborhood': neighborhood.text.trim(),
                             'city': city.text.trim(),
+                            'province': province ?? '',
                             'contact_phone': phone.text.trim(),
                             'description': description.text.trim(),
                             'photo_url': photoUrl,
                             'event_date': reportDate.toIso8601String().split('T').first,
-                            'status': report?['status']?.toString() ?? 'active',
-                          };
-
-                          if (report == null) {
-                            await _client.from('lost_found_reports').insert({
-                              ...data,
-                              'reporter_id': user.id,
-                            });
-                          } else {
-                            await _client
-                                .from('lost_found_reports')
-                                .update(data)
-                                .eq('id', report['id'])
-                                .eq('reporter_id', user.id);
-                          }
+                            'status': 'active',
+                          });
+                          published = true;
                           if (sheetContext.mounted) Navigator.pop(sheetContext);
-                          _message(report == null ? 'Aviso publicado correctamente.' : 'Aviso actualizado correctamente.');
-                          await _loadReports();
                         } catch (error) {
-  setSheetState(() {
-    saving = false;
-    publishError = 'No se pudo publicar el aviso:\n$error';
-  });
-}
+                          if (sheetContext.mounted) {
+                            setSheetState(() => saving = false);
+                            _message('No se pudo publicar el aviso: $error');
+                          }
+                        }
                       },
-                      child: Text(saving ? 'Guardando...' : (report == null ? 'Publicar aviso' : 'Guardar cambios')),
+                      child: Text(saving ? 'Publicando...' : 'Publicar aviso'),
                     ),
                   ),
                 ],
@@ -273,15 +253,19 @@ String? publishError;
           ),
         ),
       ),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-  name.dispose();
-  breed.dispose();
-  neighborhood.dispose();
-  city.dispose();
-  phone.dispose();
-  description.dispose();
-});
+      );
+    } finally {
+      name.dispose();
+      breed.dispose();
+      neighborhood.dispose();
+      city.dispose();
+      phone.dispose();
+      description.dispose();
+    }
+    if (published && mounted) {
+      _message('Aviso publicado correctamente.');
+      await _loadReports();
+    }
   }
 
   Widget _field(TextEditingController controller, String label, {bool required = true, bool phone = false, int lines = 1}) {
@@ -299,6 +283,131 @@ String? publishError;
     );
   }
 
+  Future<void> _editReport(Map<String, dynamic> report) async {
+    final formKey = GlobalKey<FormState>();
+    final name = TextEditingController(text: report['pet_name']?.toString() ?? '');
+    final breed = TextEditingController(text: report['breed']?.toString() ?? '');
+    final neighborhood = TextEditingController(text: report['neighborhood']?.toString() ?? '');
+    final city = TextEditingController(text: report['city']?.toString() ?? '');
+    final phone = TextEditingController(text: report['contact_phone']?.toString() ?? '');
+    final description = TextEditingController(text: report['description']?.toString() ?? '');
+    final date = TextEditingController(text: report['event_date']?.toString().split('T').first ?? '');
+    String type = report['report_type']?.toString() ?? 'lost';
+    String species = report['species']?.toString() ?? 'dog';
+    String? province = report['province']?.toString();
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, refresh) => AlertDialog(
+            title: const Text('Editar aviso'),
+            content: SizedBox(
+              width: 460,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: type,
+                      decoration: const InputDecoration(labelText: 'Tipo de aviso'),
+                      items: const [
+                        DropdownMenuItem(value: 'lost', child: Text('Mascota perdida')),
+                        DropdownMenuItem(value: 'found', child: Text('Mascota encontrada')),
+                      ],
+                      onChanged: (v) { if (v != null) refresh(() => type = v); },
+                    ),
+                    DropdownButtonFormField<String>(
+                      initialValue: species,
+                      decoration: const InputDecoration(labelText: 'Especie'),
+                      items: const [
+                        DropdownMenuItem(value: 'dog', child: Text('Perro')),
+                        DropdownMenuItem(value: 'cat', child: Text('Gato')),
+                        DropdownMenuItem(value: 'other', child: Text('Otro')),
+                      ],
+                      onChanged: (v) { if (v != null) refresh(() => species = v); },
+                    ),
+                    _field(name, 'Nombre de la mascota', required: false),
+                    _field(breed, 'Raza o características'),
+                    _field(neighborhood, 'Barrio o zona'),
+                    _field(city, 'Ciudad'),
+                    DropdownButtonFormField<String>(
+                      initialValue: argentinaProvinces.contains(province) ? province : null,
+                      decoration: const InputDecoration(labelText: 'Provincia'),
+                      items: argentinaProvinces.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                      onChanged: (v) => refresh(() => province = v),
+                      validator: (v) => v == null ? 'Elegí una provincia' : null,
+                    ),
+                    _field(date, 'Fecha del hecho (AAAA-MM-DD)'),
+                    _field(phone, 'WhatsApp de contacto', phone: true),
+                    _field(description, 'Descripción', lines: 4),
+                  ]),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                if (DateTime.tryParse(date.text.trim()) == null) {
+                  _message('La fecha debe tener el formato AAAA-MM-DD.');
+                  return;
+                }
+                try {
+                  await _client.from('lost_found_reports').update({
+                    'report_type': type,
+                    'species': species,
+                    'pet_name': name.text.trim().isEmpty ? null : name.text.trim(),
+                    'breed': breed.text.trim(),
+                    'neighborhood': neighborhood.text.trim(),
+                    'city': city.text.trim(),
+                    'province': province,
+                    'contact_phone': phone.text.trim(),
+                    'description': description.text.trim(),
+                    'event_date': date.text.trim(),
+                  }).eq('id', report['id']).eq('reporter_id', _client.auth.currentUser!.id);
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (error) {
+                  _message('No se pudo actualizar el aviso: $error');
+                }
+              }, child: const Text('Guardar cambios')),
+            ],
+          ),
+        ),
+      );
+      if (saved == true) {
+        _message('Aviso actualizado.');
+        await _loadReports();
+      }
+    } finally {
+      name.dispose(); breed.dispose(); neighborhood.dispose(); city.dispose();
+      phone.dispose(); description.dispose(); date.dispose();
+    }
+  }
+
+  Future<void> _deleteReport(Map<String, dynamic> report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar aviso'),
+        content: const Text('¿Querés eliminar este aviso? Esta acción no se puede deshacer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _client.from('lost_found_reports').delete()
+          .eq('id', report['id'])
+          .eq('reporter_id', _client.auth.currentUser!.id);
+      _message('Aviso eliminado.');
+      await _loadReports();
+    } catch (error) {
+      _message('No se pudo eliminar el aviso: $error');
+    }
+  }
+
   Future<void> _contact(Map<String, dynamic> report) async {
     final phone = report['contact_phone']?.toString() ?? '';
     final digits = phone.replaceAll(RegExp(r'\D'), '');
@@ -313,55 +422,13 @@ String? publishError;
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) _message('No se pudo abrir WhatsApp.');
   }
 
-  Future<void> _deleteReport(Map<String, dynamic> report) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar aviso'),
-        content: const Text('Esta accion eliminara definitivamente tu aviso. Queres continuar?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId == null) {
-        _message('Inicia sesion nuevamente.');
-        return;
-      }
-
-      await _client
-          .from('lost_found_reports')
-          .delete()
-          .eq('id', report['id'])
-          .eq('reporter_id', userId);
-
-      _message('Aviso eliminado correctamente.');
-      await _loadReports();
-    } catch (error) {
-      _message('No se pudo eliminar el aviso: $error');
-    }
-  }
-
   Future<void> _markReunited(Map<String, dynamic> report) async {
     try {
       await _client.from('lost_found_reports').update({'status': 'reunited'}).eq('id', report['id']);
       _message('¡Qué alegría! Aviso marcado como resuelto.');
       await _loadReports();
     } catch (error) {
-      _message('No se pudo actualizar el aviso: $error');
+      _message('No se pudo actualizar el aviso. Intentá nuevamente.');
     }
   }
 
@@ -429,7 +496,7 @@ String? publishError;
     final isOwner = report['reporter_id'] == _client.auth.currentUser?.id;
     final photoUrl = report['photo_url']?.toString();
     final petName = report['pet_name']?.toString().trim();
-    final location = [report['neighborhood'], report['city']].where((v) => v != null && v.toString().isNotEmpty).join(', ');
+    final location = [report['neighborhood'], report['city'], report['province']].where((v) => v != null && v.toString().isNotEmpty).join(', ');
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .04), blurRadius: 12, offset: const Offset(0, 4))]),
@@ -456,26 +523,28 @@ String? publishError;
             Row(children: [
               Expanded(child: FilledButton.icon(onPressed: () => _contact(report), icon: const Icon(Icons.chat_rounded), label: const Text('Contactar'), style: FilledButton.styleFrom(backgroundColor: _lfForest, foregroundColor: Colors.white))),
               if (isOwner) ...[
-                const SizedBox(width: 4),
-                IconButton.filledTonal(
-                  onPressed: () => _openPublishForm(report: report),
-                  tooltip: 'Editar aviso',
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                IconButton.filledTonal(
-                  onPressed: () => _deleteReport(report),
-                  tooltip: 'Eliminar aviso',
-                  style: IconButton.styleFrom(foregroundColor: Colors.red),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-                IconButton.filledTonal(
-                  onPressed: () => _markReunited(report),
-                  tooltip: 'Marcar como resuelta',
-                  icon: const Icon(Icons.check_circle_outline),
-                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(onPressed: () => _markReunited(report), tooltip: 'Marcar como resuelta', icon: const Icon(Icons.check_circle_outline)),
               ],
             ]),
-            if (isOwner) const Padding(padding: EdgeInsets.only(top: 5), child: Text('Sos quien publico este aviso. Podes editarlo, eliminarlo o marcarlo como resuelto.', style: TextStyle(fontSize: 11, color: _lfMuted))),
+            if (isOwner) ...[
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _editReport(report),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Editar aviso'),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: () => _deleteReport(report),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Eliminar'),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                )),
+              ]),
+              const Padding(padding: EdgeInsets.only(top: 5), child: Text('Sos quien publicó este aviso. Podés editarlo, eliminarlo o marcarlo como resuelto.', style: TextStyle(fontSize: 11, color: _lfMuted))),
+            ],
           ]),
         ),
       ]),

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'argentina_locations.dart';
 
 const _adoptionForest = Color(0xFF174B3A);
 const _adoptionEmerald = Color(0xFF23845B);
@@ -31,7 +32,7 @@ final _filterCityController = TextEditingController();
   final nameController = TextEditingController();
   final breedController = TextEditingController();
   final ageController = TextEditingController();
-  final cityController = TextEditingController(text: 'Corrientes');
+  final cityController = TextEditingController();
   final descriptionController = TextEditingController();
 
   @override
@@ -68,7 +69,7 @@ List<Map<String, dynamic>> get _filteredAdoptions {
         adoption['sex']?.toString() == _filterSex;
 
     final adoptionCity =
-        adoption['city']?.toString().toLowerCase() ?? '';
+        '${adoption['city'] ?? ''} ${adoption['province'] ?? ''}'.toLowerCase();
 
     final cityMatches =
         city.isEmpty || adoptionCity.contains(city);
@@ -95,7 +96,7 @@ List<Map<String, dynamic>> get _filteredAdoptions {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _message('No se pudieron cargar las adopciones: $e');
+      _message('No se pudieron cargar las adopciones. Revisá tu conexión e intentá nuevamente.');
     }
   }
 
@@ -129,6 +130,7 @@ List<Map<String, dynamic>> get _filteredAdoptions {
     required String breed,
     required String age,
     required String city,
+    required String province,
     required String description,
     XFile? image,
   }) async {
@@ -154,6 +156,7 @@ List<Map<String, dynamic>> get _filteredAdoptions {
         'breed': breed.isEmpty ? null : breed,
         'age_description': age,
         'city': city,
+        'province': province,
         'description': description,
         'photo_url': photoUrl,
         'status': 'available',
@@ -163,7 +166,7 @@ List<Map<String, dynamic>> get _filteredAdoptions {
       await _loadAdoptions();
       return true;
     } catch (e) {
-      _message('No se pudo publicar la mascota: $e');
+      _message('No se pudo publicar la adopción: $e');
       return false;
     }
   }
@@ -176,6 +179,7 @@ Future<bool> _updateAdoption({
   required String breed,
   required String age,
   required String city,
+  required String province,
   required String description,
   XFile? image,
 }) async {
@@ -194,6 +198,7 @@ Future<bool> _updateAdoption({
       'breed': breed.isEmpty ? null : breed,
       'age_description': age,
       'city': city,
+      'province': province,
       'description': description,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
@@ -210,15 +215,15 @@ Future<bool> _updateAdoption({
         .select('id');
 
     if (result.isEmpty) {
-      _message('No se pudo modificar la publicación.');
+      _message('No se pudo modificar la adopción: el servidor no actualizó ningún registro.');
       return false;
     }
 
-    _message('¡Publicación actualizada correctamente!');
-    await _loadAdoptions();
+    // La lista se recarga después de cerrar el diálogo de edición.
+    // Evita reconstruir la pantalla principal mientras el diálogo sigue abierto.
     return true;
   } catch (e) {
-    _message('Error al modificar la publicación: $e');
+    _message('No se pudo modificar la adopción: $e');
     return false;
   }
 }
@@ -272,7 +277,7 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
     _message('Publicación eliminada correctamente.');
     await _loadAdoptions();
   } catch (e) {
-    _message('No se pudo eliminar la publicación: $e');
+    _message('No se pudo eliminar la adopción: $e');
   }
 }
 
@@ -281,6 +286,7 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
 
     String species = 'dog';
     String sex = 'unknown';
+    String? province;
     XFile? selectedImage;
     bool saving = false;
 
@@ -456,6 +462,21 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
                                   : null,
                         ),
                         const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: province,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Provincia *',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: argentinaProvinces.map((item) => DropdownMenuItem(
+                            value: item,
+                            child: Text(item),
+                          )).toList(),
+                          onChanged: (value) => setDialogState(() => province = value),
+                          validator: (value) => value == null ? 'Elegí una provincia' : null,
+                        ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: descriptionController,
                           maxLines: 3,
@@ -497,6 +518,7 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
                             breed: breedController.text.trim(),
                             age: ageController.text.trim(),
                             city: cityController.text.trim(),
+                            province: province ?? '',
                             description: descriptionController.text.trim(),
                             image: selectedImage,
                           );
@@ -531,7 +553,7 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
     nameController.clear();
     breedController.clear();
     ageController.clear();
-    cityController.text = 'Corrientes';
+    cityController.clear();
     descriptionController.clear();
   }
 
@@ -564,7 +586,9 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
     final name = adoption['pet_name']?.toString() ?? 'Sin nombre';
     final breed = adoption['breed']?.toString() ?? '';
     final age = adoption['age_description']?.toString() ?? '';
-    final city = adoption['city']?.toString() ?? '';
+    final city = [adoption['city'], adoption['province']]
+        .where((v) => v != null && v.toString().trim().isNotEmpty)
+        .join(', ');
 final currentUser = _client.auth.currentUser;
 final isOwner = currentUser != null &&
     adoption['publisher_id']?.toString() == currentUser.id;
@@ -644,7 +668,7 @@ final isOwner = currentUser != null &&
                     _sexLabel(adoption['sex']?.toString()),
                     if (breed.isNotEmpty) breed,
                     if (age.isNotEmpty) age,
-                  ].join(' · '),
+                  ].join(', '),
                   style: const TextStyle(color: _adoptionMuted),
                 ),
                 if (city.isNotEmpty) ...[
@@ -755,6 +779,9 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
   final editCity = TextEditingController(
     text: adoption['city']?.toString() ?? '',
   );
+  String? province = argentinaProvinces.contains(adoption['province']?.toString())
+      ? adoption['province']?.toString()
+      : null;
   final editDescription = TextEditingController(
     text: adoption['description']?.toString() ?? '',
   );
@@ -763,6 +790,7 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
   String sex = adoption['sex']?.toString() ?? 'unknown';
   XFile? selectedImage;
   bool saving = false;
+  bool updated = false;
 
   try {
     await showDialog<void>(
@@ -914,6 +942,21 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
                                   : null,
                         ),
                         const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: province,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Provincia',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: argentinaProvinces.map((item) => DropdownMenuItem(
+                            value: item,
+                            child: Text(item),
+                          )).toList(),
+                          onChanged: (value) => setDialogState(() => province = value),
+                          validator: (value) => value == null ? 'Elegí una provincia' : null,
+                        ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: editDescription,
                           maxLines: 3,
@@ -957,6 +1000,7 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
                             breed: editBreed.text.trim(),
                             age: editAge.text.trim(),
                             city: editCity.text.trim(),
+                            province: province ?? '',
                             description: editDescription.text.trim(),
                             image: selectedImage,
                           );
@@ -964,6 +1008,7 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
                           if (!dialogContext.mounted) return;
 
                           if (success) {
+                            updated = true;
                             Navigator.pop(dialogContext);
                           } else {
                             setDialogState(() => saving = false);
@@ -986,6 +1031,11 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
         );
       },
     );
+
+    if (updated && mounted) {
+      await _loadAdoptions();
+      _message('¡Publicación actualizada correctamente!');
+    }
   } finally {
     editName.dispose();
     editBreed.dispose();
@@ -1000,7 +1050,10 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
     final name = adoption['pet_name']?.toString() ?? 'Sin nombre';
     final breed = adoption['breed']?.toString() ?? 'No especificada';
     final age = adoption['age_description']?.toString() ?? 'No especificada';
-    final city = adoption['city']?.toString() ?? 'No especificada';
+    final city = [adoption['city'], adoption['province']]
+        .where((v) => v != null && v.toString().trim().isNotEmpty)
+        .join(', ');
+    final location = city.isEmpty ? 'No especificada' : city;
     final description =
         adoption['description']?.toString() ?? 'Sin descripción';
     final species = _speciesLabel(adoption['species']?.toString());
@@ -1071,7 +1124,7 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
                   style: const TextStyle(color: _adoptionInk),
                 ),
                 Text(
-                  'Ciudad: $city',
+                  'Ubicación: $location',
                   style: const TextStyle(color: _adoptionInk),
                 ),
                 const SizedBox(height: 16),
@@ -1233,7 +1286,7 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
         controller: _filterCityController,
         decoration: const InputDecoration(
           labelText: 'Ciudad',
-          hintText: 'Ej.: Corrientes',
+          hintText: 'Ej.: Rosario o Santa Fe',
           prefixIcon: Icon(Icons.location_on_outlined),
           border: OutlineInputBorder(),
         ),

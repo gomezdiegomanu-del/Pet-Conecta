@@ -1,0 +1,907 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'argentina_locations.dart';
+
+const _businessGreen = Color(0xFF174B3A);
+const _businessEmerald = Color(0xFF23845B);
+const _businessMint = Color(0xFFE5F0E9);
+const _businessMuted = Color(0xFF78847D);
+
+class BusinessDirectoryScreen extends StatefulWidget {
+  final String? category;
+  final bool servicesMode;
+  const BusinessDirectoryScreen(
+      {super.key, this.category, this.servicesMode = false});
+
+  @override
+  State<BusinessDirectoryScreen> createState() =>
+      _BusinessDirectoryScreenState();
+}
+
+class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
+  final _db = Supabase.instance.client;
+  final _search = TextEditingController();
+  List<Map<String, dynamic>> _businesses = [];
+  final Map<String, List<Map<String, dynamic>>> _servicesByBusiness = {};
+  bool _loading = true;
+  String? _error;
+
+  String get _title => widget.category == 'pet_shop'
+      ? 'PET SHOP'
+      : widget.servicesMode
+          ? 'Servicios para mascotas'
+          : 'Veterinarias';
+
+  List<String> get _categories => widget.category != null
+      ? [widget.category!]
+      : widget.servicesMode
+          ? [
+              'grooming',
+              'walker',
+              'boarding',
+              'trainer',
+              'transport',
+              'shelter',
+              'other'
+            ]
+          : ['veterinary'];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    try {
+      // Las políticas RLS del directorio requieren una sesión autenticada.
+      final user = _db.auth.currentUser;
+      if (user == null) {
+        throw const AuthException(
+          'Tu sesión no está activa. Cerrá sesión e ingresá nuevamente.',
+        );
+      }
+
+      final rows = await _db
+          .from('businesses')
+          .select(
+            'id,owner_id,name,category,description,email,phone,whatsapp,address,city,province,locality,instagram,website,opening_hours,services,status,created_at',
+          )
+          .inFilter('category', _categories)
+          .order('name');
+
+      final businessRows = List<Map<String, dynamic>>.from(rows);
+      final ids = businessRows.map((b) => b['id'].toString()).toList();
+      final grouped = <String, List<Map<String, dynamic>>>{};
+
+      // Los servicios son complementarios: si falla su consulta, el
+      // directorio principal igualmente debe mostrarse.
+      if (ids.isNotEmpty) {
+        try {
+          final serviceRows = await _db
+              .from('business_services')
+              .select('id,business_id,title,description,price_from,active')
+              .inFilter('business_id', ids)
+              .eq('active', true)
+              .order('title');
+
+          for (final row in serviceRows) {
+            final item = Map<String, dynamic>.from(row);
+            (grouped[item['business_id'].toString()] ??= []).add(item);
+          }
+        } catch (_) {
+          // Se conserva la lista de establecimientos aunque no cargue
+          // el detalle de servicios.
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _businesses = businessRows;
+        _servicesByBusiness
+          ..clear()
+          ..addAll(grouped);
+        _loading = false;
+        _error = null;
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'No se pudo conectar con el directorio de PET CONECTA: $error';
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _filtered {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return _businesses;
+    return _businesses
+        .where((b) => [
+              b['name'],
+              b['description'],
+              b['city'],
+              b['province'],
+              b['locality'],
+              b['address'],
+              b['services'],
+            ].whereType<Object>().join(' ').toLowerCase().contains(q))
+        .toList();
+  }
+
+  Future<void> _edit({Map<String, dynamic>? business}) async {
+    final editing = business != null;
+    bool saving = false;
+    final name =
+        TextEditingController(text: business?['name']?.toString() ?? '');
+    final description =
+        TextEditingController(text: business?['description']?.toString() ?? '');
+    final email =
+        TextEditingController(text: business?['email']?.toString() ?? '');
+    final phone =
+        TextEditingController(text: business?['phone']?.toString() ?? '');
+    final whatsapp =
+        TextEditingController(text: business?['whatsapp']?.toString() ?? '');
+    final address =
+        TextEditingController(text: business?['address']?.toString() ?? '');
+    final locality =
+        TextEditingController(text: business?['locality']?.toString() ?? '');
+    final city =
+        TextEditingController(text: business?['city']?.toString() ?? '');
+    final instagram =
+        TextEditingController(text: business?['instagram']?.toString() ?? '');
+    final website =
+        TextEditingController(text: business?['website']?.toString() ?? '');
+    final hours = TextEditingController(
+        text: business?['opening_hours']?.toString() ?? '');
+    final existingServices = business == null
+        ? <Map<String, dynamic>>[]
+        : (_servicesByBusiness[business['id'].toString()] ?? []);
+    final services = TextEditingController(
+      text: existingServices.isNotEmpty
+          ? existingServices.map((item) => item['title'].toString()).join('\n')
+          : business?['services']?.toString() ?? '',
+    );
+    final formKey = GlobalKey<FormState>();
+    String? province = business?['province']?.toString();
+    String category = business?['category']?.toString() ??
+        widget.category ??
+        (_categories.first);
+    final availableCategories =
+        widget.category != null ? [widget.category!] : _categories;
+
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: Text(editing
+                ? 'Editar establecimiento'
+                : 'Registrar establecimiento'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (availableCategories.length > 1)
+                      DropdownButtonFormField<String>(
+                        initialValue: category,
+                        decoration: const InputDecoration(
+                            labelText: 'Tipo de servicio'),
+                        items: availableCategories
+                            .map((c) => DropdownMenuItem(
+                                value: c, child: Text(_categoryLabel(c))))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) refresh(() => category = v);
+                        },
+                      ),
+                    _field(name, 'Nombre del establecimiento', required: true),
+                    _field(description, 'Descripción', maxLines: 3),
+                    _field(
+                        services,
+                        widget.category == 'pet_shop'
+                            ? 'Productos disponibles'
+                            : 'Servicios ofrecidos',
+                        maxLines: 3),
+                    _field(email, 'Correo electrónico',
+                        keyboard: TextInputType.emailAddress),
+                    _field(phone, 'Teléfono', keyboard: TextInputType.phone),
+                    _field(whatsapp, 'WhatsApp (con código de país)',
+                        keyboard: TextInputType.phone),
+                    _field(address, 'Dirección'),
+                    _field(locality, 'Localidad'),
+                    _field(city, 'Ciudad', required: true),
+                    DropdownButtonFormField<String>(
+                      initialValue: argentinaProvinces.contains(province)
+                          ? province
+                          : null,
+                      decoration: const InputDecoration(labelText: 'Provincia'),
+                      items: argentinaProvinces
+                          .map(
+                              (p) => DropdownMenuItem(value: p, child: Text(p)))
+                          .toList(),
+                      onChanged: (v) => refresh(() => province = v),
+                      validator: (v) =>
+                          v == null ? 'Seleccioná una provincia' : null,
+                    ),
+                    _field(hours, 'Días y horarios de atención'),
+                    _field(instagram, 'Instagram'),
+                    _field(website, 'Sitio web'),
+                  ]),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancelar')),
+              FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'Completá nombre, ciudad y provincia para continuar.')),
+                            );
+                            return;
+                          }
+                          final user = _db.auth.currentUser;
+                          if (user == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'Iniciá sesión para registrar un establecimiento.')));
+                            return;
+                          }
+                          refresh(() => saving = true);
+                          final data = <String, dynamic>{
+                            'name': name.text.trim(),
+                            'category': category,
+                            'description': _nullIfEmpty(description.text),
+                            'email': _nullIfEmpty(email.text),
+                            'phone': _nullIfEmpty(phone.text),
+                            'whatsapp': _nullIfEmpty(whatsapp.text),
+                            'address': _nullIfEmpty(address.text),
+                            'locality': _nullIfEmpty(locality.text),
+                            'city': city.text.trim(),
+                            'province': province,
+                            'instagram': _nullIfEmpty(instagram.text),
+                            'website': _nullIfEmpty(website.text),
+                            'opening_hours': hours.text.trim(),
+                            'services': _nullIfEmpty(services.text),
+                          };
+                          try {
+                            String businessId;
+                            if (editing) {
+                              await _db
+                                  .from('businesses')
+                                  .update(data)
+                                  .eq('id', business['id'])
+                                  .eq('owner_id', user.id);
+                              businessId = business['id'].toString();
+                            } else {
+                              data['owner_id'] = user.id;
+                              data['status'] = 'pending';
+                              final inserted = await _db
+                                  .from('businesses')
+                                  .insert(data)
+                                  .select('id')
+                                  .single();
+                              businessId = inserted['id'].toString();
+                            }
+                            final serviceItems = services.text
+                                .split('\n')
+                                .map((line) => line.trim())
+                                .where((line) => line.isNotEmpty)
+                                .map((line) => <String, dynamic>{
+                                      'title': line,
+                                      'description': null,
+                                      'price_from': null,
+                                      'active': true,
+                                    })
+                                .toList();
+                            // El registro principal ya quedó guardado. Los servicios
+                            // detallados son complementarios y no deben bloquearlo.
+                            try {
+                              await _saveBusinessServices(
+                                  businessId, serviceItems);
+                            } catch (serviceError) {
+                              debugPrint(
+                                  'No se pudieron guardar los servicios complementarios: $serviceError');
+                            }
+                            if (dialogContext.mounted)
+                              Navigator.pop(dialogContext, true);
+                          } catch (error) {
+                            if (dialogContext.mounted) {
+                              refresh(() => saving = false);
+                              final detail =
+                                  error.toString().replaceAll('\n', ' ');
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                  SnackBar(
+                                      content:
+                                          Text('No se pudo guardar: $detail')));
+                            }
+                          }
+                        },
+                  child:
+                      Text(editing ? 'Guardar cambios' : 'Enviar a revisión')),
+            ],
+          ),
+        ),
+      );
+      if (saved == true) {
+        _message(editing
+            ? 'Establecimiento actualizado.'
+            : 'Registro enviado. Se mostrará públicamente cuando sea aprobado.');
+        await _load();
+      }
+    } finally {
+      // Esperar el cierre visual del diálogo antes de liberar los controladores.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      for (final c in [
+        name,
+        description,
+        email,
+        phone,
+        whatsapp,
+        address,
+        locality,
+        city,
+        instagram,
+        website,
+        hours,
+        services
+      ]) {
+        c.dispose();
+      }
+    }
+  }
+
+  Future<void> _saveBusinessServices(
+    String businessId,
+    List<Map<String, dynamic>> items,
+  ) async {
+    try {
+      await _db.rpc('save_business_services', params: {
+        'p_business_id': businessId,
+        'p_services': items,
+      });
+    } catch (error) {
+      final message = error.toString();
+      final functionMissing = message.contains('PGRST202') ||
+          message.toLowerCase().contains('could not find the function') ||
+          message
+              .toLowerCase()
+              .contains('function public.save_business_services');
+      if (!functionMissing) rethrow;
+
+      await _db
+          .from('business_services')
+          .delete()
+          .eq('business_id', businessId);
+      if (items.isNotEmpty) {
+        await _db.from('business_services').insert(
+              items
+                  .map((item) => {'business_id': businessId, ...item})
+                  .toList(),
+            );
+      }
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> business) async {
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const Text('Eliminar establecimiento'),
+              content: Text('¿Querés eliminar ${business['name']}?'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancelar')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Eliminar'))
+              ],
+            ));
+    if (ok != true) return;
+    try {
+      await _db
+          .from('businesses')
+          .delete()
+          .eq('id', business['id'])
+          .eq('owner_id', _db.auth.currentUser!.id);
+      _message('Establecimiento eliminado.');
+      await _load();
+    } catch (error) {
+      _message('No se pudo eliminar el establecimiento: $error');
+    }
+  }
+
+  Future<void> _requestAppointment(Map<String, dynamic> b) async {
+    final number = (b['whatsapp'] ?? b['phone'] ?? '')
+        .toString()
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    final pet = TextEditingController();
+    final service = TextEditingController(text: 'Consulta general');
+    final preferredDate = TextEditingController();
+    final notes = TextEditingController();
+    try {
+      final send = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                title: const Text('Solicitar turno'),
+                content: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                      controller: pet,
+                      decoration: const InputDecoration(
+                          labelText: 'Nombre de tu mascota')),
+                  TextField(
+                      controller: service,
+                      decoration:
+                          const InputDecoration(labelText: 'Tipo de atención')),
+                  TextField(
+                      controller: preferredDate,
+                      decoration: const InputDecoration(
+                          labelText: 'Fecha preferida (opcional)')),
+                  TextField(
+                      controller: notes,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                          labelText: 'Comentarios (opcional)')),
+                ])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancelar')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Continuar por WhatsApp'))
+                ],
+              ));
+      if (send != true) return;
+      final user = _db.auth.currentUser;
+      if (user == null) {
+        _message('Iniciá sesión para solicitar un turno.');
+        return;
+      }
+      await _db.from('appointment_requests').insert({
+        'business_id': b['id'],
+        'requester_id': user.id,
+        'pet_name': _nullIfEmpty(pet.text),
+        'service': service.text.trim(),
+        'preferred_date': _nullIfEmpty(preferredDate.text),
+        'notes': _nullIfEmpty(notes.text),
+        'status': 'pending',
+      });
+      final message = [
+        'Hola, quisiera solicitar un turno en ${b['name']}.',
+        if (pet.text.trim().isNotEmpty) 'Mascota: ${pet.text.trim()}',
+        'Atención: ${service.text.trim()}',
+        if (preferredDate.text.trim().isNotEmpty)
+          'Fecha preferida: ${preferredDate.text.trim()}',
+        if (notes.text.trim().isNotEmpty) 'Comentarios: ${notes.text.trim()}',
+        'Enviado desde PET CONECTA.',
+      ].join('\n');
+      if (number.isEmpty) {
+        _message(
+            'Solicitud registrada. La veterinaria no publicó un WhatsApp para continuar la coordinación.');
+      } else {
+        final uri = Uri.https('wa.me', '/$number', {'text': message});
+        final opened =
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+        _message(opened
+            ? 'Solicitud registrada. Continuá por WhatsApp para coordinar.'
+            : 'Solicitud registrada. No se pudo abrir WhatsApp.');
+      }
+    } catch (error) {
+      _message('No se pudo registrar la solicitud: $error');
+    } finally {
+      pet.dispose();
+      service.dispose();
+      preferredDate.dispose();
+      notes.dispose();
+    }
+  }
+
+  Future<void> _manageAppointments(Map<String, dynamic> business) async {
+    try {
+      final result = await _db
+          .from('appointment_requests')
+          .select('id,pet_name,service,preferred_date,notes,status,created_at')
+          .eq('business_id', business['id'])
+          .order('created_at', ascending: false);
+      final requests = List<Map<String, dynamic>>.from(result);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, refresh) => AlertDialog(
+            title: const Text('Solicitudes de turnos'),
+            content: SizedBox(
+              width: 520,
+              child: requests.isEmpty
+                  ? const Text('Todavía no recibiste solicitudes.')
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: requests.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final request = requests[index];
+                        final status =
+                            request['status']?.toString() ?? 'pending';
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                                request['pet_name']?.toString().isNotEmpty ==
+                                        true
+                                    ? request['pet_name'].toString()
+                                    : 'Mascota sin nombre',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            Text('Atención: ${request['service']}'),
+                            if ((request['preferred_date'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                  'Fecha preferida: ${request['preferred_date']}'),
+                            if ((request['notes'] ?? '').toString().isNotEmpty)
+                              Text('Comentarios: ${request['notes']}'),
+                            Text('Estado: ${_appointmentStatus(status)}'),
+                            if (status == 'pending')
+                              Wrap(spacing: 8, children: [
+                                TextButton(
+                                  onPressed: () async {
+                                    if (await _updateAppointmentStatus(
+                                        request, 'confirmed')) {
+                                      refresh(() =>
+                                          request['status'] = 'confirmed');
+                                    }
+                                  },
+                                  child: const Text('Confirmar'),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    if (await _updateAppointmentStatus(
+                                        request, 'rejected')) {
+                                      refresh(
+                                          () => request['status'] = 'rejected');
+                                    }
+                                  },
+                                  child: const Text('Rechazar'),
+                                ),
+                              ])
+                            else if (status == 'confirmed')
+                              TextButton(
+                                onPressed: () async {
+                                  if (await _updateAppointmentStatus(
+                                      request, 'completed')) {
+                                    refresh(
+                                        () => request['status'] = 'completed');
+                                  }
+                                },
+                                child: const Text('Marcar como realizado'),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cerrar'))
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      _message('No se pudieron cargar las solicitudes de turnos: $error');
+    }
+  }
+
+  Future<bool> _updateAppointmentStatus(
+    Map<String, dynamic> request,
+    String status,
+  ) async {
+    try {
+      await _db.from('appointment_requests').update({
+        'status': status,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', request['id']);
+      return true;
+    } catch (error) {
+      _message('No se pudo actualizar el estado del turno: $error');
+      return false;
+    }
+  }
+
+  String _appointmentStatus(String value) => switch (value) {
+        'confirmed' => 'Confirmado',
+        'rejected' => 'Rechazado',
+        'completed' => 'Realizado',
+        'cancelled' => 'Cancelado',
+        _ => 'Pendiente',
+      };
+
+  Future<void> _openMap(Map<String, dynamic> b) async {
+    final place = [
+      b['address'],
+      b['locality'],
+      b['city'],
+      b['province'],
+      'Argentina'
+    ].where((v) => v != null && v.toString().trim().isNotEmpty).join(', ');
+    final uri = Uri.https(
+        'www.google.com', '/maps/search/', {'api': '1', 'query': place});
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      _message('No se pudo abrir el mapa.');
+    }
+  }
+
+  Future<void> _whatsapp(Map<String, dynamic> b) async {
+    final number = (b['whatsapp'] ?? b['phone'] ?? '')
+        .toString()
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (number.isEmpty) {
+      _message('Este establecimiento no publicó un WhatsApp.');
+      return;
+    }
+    final uri = Uri.https('wa.me', '/$number',
+        {'text': 'Hola, te contacto desde PET CONECTA por ${b['name']}.'});
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      _message('No se pudo abrir WhatsApp.');
+    }
+  }
+
+  void _message(String value) {
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _filtered;
+    final userId = _db.auth.currentUser?.id;
+    return SafeArea(
+        child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+              children: [
+                Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                            colors: [_businessGreen, _businessEmerald]),
+                        borderRadius: BorderRadius.circular(22)),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.storefront_rounded,
+                              color: Color(0xFFC6A66B), size: 34),
+                          const SizedBox(height: 12),
+                          Text(_title,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 6),
+                          Text(
+                              'Directorio de establecimientos registrados en PET CONECTA para toda la Argentina.',
+                              style: const TextStyle(
+                                  color: Colors.white, height: 1.4)),
+                        ])),
+                const SizedBox(height: 14),
+                TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                        labelText: 'Buscar por nombre, localidad o servicio',
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder())),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                    onPressed: () => _edit(),
+                    icon: const Icon(Icons.add_business),
+                    label: const Text('Registrar mi establecimiento')),
+                const SizedBox(height: 14),
+                if (_loading)
+                  const Center(
+                      child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator()))
+                else if (_error != null)
+                  Column(children: [
+                    Text(_error!, textAlign: TextAlign.center),
+                    TextButton(
+                        onPressed: _load, child: const Text('Reintentar'))
+                  ])
+                else if (rows.isEmpty)
+                  Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                          color: _businessMint,
+                          borderRadius: BorderRadius.circular(16)),
+                      child: const Text(
+                          'Todavía no hay establecimientos registrados en esta categoría. Podés registrar el primero.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: _businessGreen)))
+                else
+                  ...rows.map((b) {
+                    final own = b['owner_id'] == userId;
+                    final approved = b['status'] == 'approved';
+                    final location = [b['locality'], b['city'], b['province']]
+                        .where((v) => v != null && v.toString().isNotEmpty)
+                        .join(', ');
+                    return Card(
+                        color: Colors.white,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Padding(
+                            padding: const EdgeInsets.all(15),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(children: [
+                                    Expanded(
+                                        child: Text(
+                                            b['name']?.toString() ??
+                                                'Establecimiento',
+                                            style: const TextStyle(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.bold,
+                                                color: _businessGreen))),
+                                    if (own)
+                                      Chip(
+                                          label:
+                                              Text(_statusLabel(b['status'])))
+                                  ]),
+                                  if ((b['description'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Text(b['description'].toString()),
+                                  if (location.isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 7),
+                                        child: Text(location,
+                                            style: const TextStyle(
+                                                color: _businessMuted))),
+                                  if ((_servicesByBusiness[
+                                              b['id'].toString()] ??
+                                          [])
+                                      .isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        '${b['category'] == 'pet_shop' ? 'Productos' : 'Servicios'}: '
+                                        '${(_servicesByBusiness[b['id'].toString()] ?? []).map((item) => item['title']).join(', ')}',
+                                      ),
+                                    )
+                                  else if ((b['services'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                            '${b['category'] == 'pet_shop' ? 'Productos' : 'Servicios'}: ${b['services']}')),
+                                  if ((b['opening_hours'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 5),
+                                        child: Text(
+                                            'Horarios: ${b['opening_hours']}')),
+                                  const SizedBox(height: 10),
+                                  Wrap(spacing: 8, runSpacing: 6, children: [
+                                    if (approved &&
+                                        b['category'] == 'veterinary')
+                                      OutlinedButton.icon(
+                                          onPressed: () =>
+                                              _requestAppointment(b),
+                                          icon: const Icon(
+                                              Icons.calendar_month_outlined),
+                                          label: const Text('Solicitar turno')),
+                                    if (approved &&
+                                        own &&
+                                        b['category'] == 'veterinary')
+                                      OutlinedButton.icon(
+                                          onPressed: () =>
+                                              _manageAppointments(b),
+                                          icon: const Icon(
+                                              Icons.event_note_outlined),
+                                          label: const Text('Ver solicitudes')),
+                                    if (approved)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _whatsapp(b),
+                                          icon: const Icon(Icons.chat),
+                                          label: const Text('WhatsApp')),
+                                    if (approved)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _openMap(b),
+                                          icon: const Icon(Icons.map_outlined),
+                                          label: const Text('Cómo llegar')),
+                                    if (own)
+                                      TextButton.icon(
+                                          onPressed: () => _edit(business: b),
+                                          icon: const Icon(Icons.edit_outlined),
+                                          label: const Text('Editar datos')),
+                                    if (own && !approved)
+                                      TextButton.icon(
+                                          onPressed: () => _delete(b),
+                                          icon:
+                                              const Icon(Icons.delete_outline),
+                                          label: const Text('Eliminar')),
+                                  ]),
+                                ])));
+                  }),
+              ],
+            )));
+  }
+
+  Widget _field(TextEditingController controller, String label,
+          {bool required = false, int maxLines = 1, TextInputType? keyboard}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TextFormField(
+            controller: controller,
+            maxLines: maxLines,
+            keyboardType: keyboard,
+            decoration: InputDecoration(
+                labelText: label, border: const OutlineInputBorder()),
+            validator: required
+                ? (v) =>
+                    v == null || v.trim().isEmpty ? 'Completá este dato' : null
+                : null),
+      );
+
+  String? _nullIfEmpty(String value) =>
+      value.trim().isEmpty ? null : value.trim();
+  String _statusLabel(dynamic status) => switch (status?.toString()) {
+        'approved' => 'Aprobado',
+        'rejected' => 'Requiere cambios',
+        'suspended' => 'Suspendido',
+        _ => 'Pendiente'
+      };
+  String _categoryLabel(String c) => switch (c) {
+        'grooming' => 'Peluquería',
+        'walker' => 'Paseador',
+        'boarding' => 'Guardería',
+        'trainer' => 'Adiestramiento',
+        'transport' => 'Traslados',
+        'shelter' => 'Refugio',
+        'other' => 'Otro servicio',
+        'pet_shop' => 'Pet shop',
+        _ => 'Veterinaria'
+      };
+}

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'argentina_locations.dart';
 
 const _forest = Color(0xFF174B3A);
 const _emerald = Color(0xFF23845B);
@@ -12,7 +13,9 @@ const _ink = Color(0xFF24342D);
 const _muted = Color(0xFF78847D);
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final bool openAddPetOnStart;
+  final VoidCallback? onAddPetFormOpened;
+  const ProfileScreen({super.key, this.openAddPetOnStart = false, this.onAddPetFormOpened});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -34,6 +37,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _loadData();
+    if (widget.openAddPetOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onAddPetFormOpened?.call();
+        _addPet();
+      });
+    }
   }
 
   @override
@@ -65,8 +75,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (profile != null) {
         _nameController.text = profile['full_name'] ?? '';
         _phoneController.text = profile['phone'] ?? '';
-        _cityController.text = profile['city'] ?? 'Corrientes';
-        _provinceController.text = profile['province'] ?? 'Corrientes';
+        _cityController.text = profile['city'] ?? '';
+        _provinceController.text = profile['province'] ?? ''; 
       }
 
       final pets = await _client
@@ -84,7 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
-      _message('No se pudieron cargar los datos: $e');
+      _message('No se pudieron cargar tus datos: $e');
     }
   }
   Future<void> _saveProfile() async {
@@ -106,7 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _message('Perfil actualizado correctamente.');
     } catch (e) {
       if (!mounted) return;
-      _message('Error al guardar: $e');
+      _message('No se pudo guardar el perfil. Revisá los datos e intentá nuevamente.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -133,274 +143,172 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
 }
   Future<void> _addPet({Map<String, dynamic>? pet}) async {
     final editing = pet != null;
-
-    final name = TextEditingController(
-      text: pet?['name']?.toString() ?? '',
-    );
-    final breed = TextEditingController(
-      text: pet?['breed']?.toString() ?? '',
-    );
-    final description = TextEditingController(
-      text: pet?['description']?.toString() ?? '',
-    );
-
-    final savedBirthDate = pet?['birth_date']?.toString() ?? '';
-    final birthDate = TextEditingController(
-      text: savedBirthDate.length >= 10
-          ? savedBirthDate.substring(0, 10)
-          : savedBirthDate,
-    );
-
+    final name = TextEditingController(text: pet?['name']?.toString() ?? '');
+    final breed = TextEditingController(text: pet?['breed']?.toString() ?? '');
+    final description = TextEditingController(text: pet?['description']?.toString() ?? '');
+    final birthDate = TextEditingController(text: ((pet?['birth_date']?.toString() ?? '').length >= 10 ? pet!['birth_date'].toString().substring(0, 10) : (pet?['birth_date']?.toString() ?? '')));
+    final locality = TextEditingController(text: pet?['locality']?.toString() ?? '');
+    final pedigreeInfo = TextEditingController(text: pet?['pedigree_info']?.toString() ?? '');
+    final healthInfo = TextEditingController(text: pet?['health_info']?.toString() ?? '');
+    final contactPhone = TextEditingController(text: pet?['contact_phone']?.toString() ?? '');
     String species = pet?['species']?.toString() ?? 'dog';
     String sex = pet?['sex']?.toString() ?? 'unknown';
-XFile? selectedImage;
-String? photoUrl = pet?['photo_url']?.toString();
+    String province = pet?['province']?.toString() ?? '';
+    String pedigree = pet?['has_pedigree'] == true ? 'Sí' : (pet?['has_pedigree'] == false ? 'No' : 'No informado');
+    String vaccinated = pet?['vaccination_status']?.toString() ?? 'No informado';
+    String dewormed = pet?['deworming_status']?.toString() ?? 'No informado';
+    String neutered = pet?['neutered'] == true ? 'Sí' : (pet?['neutered'] == false ? 'No' : 'No informado');
+    XFile? selectedImage;
+    String? photoUrl = pet?['photo_url']?.toString();
     final formKey = GlobalKey<FormState>();
+
+    Widget statusDropdown(String label, String value, ValueChanged<String> onChanged) =>
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          decoration: InputDecoration(labelText: label),
+          items: const ['No informado', 'Sí', 'No'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+          onChanged: (v) { if (v != null) onChanged(v); },
+        );
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, refresh) {
-            return AlertDialog(
-              title: Text(
-                editing ? 'Editar mascota' : 'Agregar mascota',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(editing ? 'Editar mascota' : 'Publicar mascota en NOVIO/A'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (selectedImage != null)
+                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File(selectedImage!.path), width: 130, height: 130, fit: BoxFit.cover))
+                  else if (photoUrl != null && photoUrl!.isNotEmpty)
+                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(photoUrl!, width: 130, height: 130, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.pets, size: 60)))
+                  else
+                    const CircleAvatar(radius: 55, child: Icon(Icons.pets, size: 45)),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(onPressed: () async {
+                    final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
+                    if (image != null) refresh(() => selectedImage = image);
+                  }, icon: const Icon(Icons.photo_library_outlined), label: const Text('Elegir foto')),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Nombre *'), validator: (v) => v == null || v.trim().isEmpty ? 'Ingresá el nombre' : null),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(initialValue: species, decoration: const InputDecoration(labelText: 'Especie'), items: const [DropdownMenuItem(value: 'dog', child: Text('Perro')), DropdownMenuItem(value: 'cat', child: Text('Gato')), DropdownMenuItem(value: 'other', child: Text('Otro'))], onChanged: (v) { if (v != null) refresh(() => species = v); }),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: breed, decoration: const InputDecoration(labelText: 'Raza')),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(initialValue: sex, decoration: const InputDecoration(labelText: 'Sexo'), items: const [DropdownMenuItem(value: 'unknown', child: Text('No especificado')), DropdownMenuItem(value: 'female', child: Text('Hembra')), DropdownMenuItem(value: 'male', child: Text('Macho'))], onChanged: (v) { if (v != null) refresh(() => sex = v); }),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: birthDate, decoration: const InputDecoration(labelText: 'Fecha de nacimiento (AAAA-MM-DD)', hintText: '2023-05-20')),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(initialValue: province.isEmpty ? null : (argentinaProvinces.contains(province) ? province : null), decoration: const InputDecoration(labelText: 'Provincia'), items: argentinaProvinces.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) refresh(() => province = v); }),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: locality, decoration: const InputDecoration(labelText: 'Localidad')),
+                  const SizedBox(height: 10),
+                  const Divider(),
+                  Align(alignment: Alignment.centerLeft, child: Text('Documentación y salud', style: Theme.of(context).textTheme.titleSmall)),
+                  statusDropdown('¿Tiene pedigree?', pedigree, (v) => refresh(() => pedigree = v)),
+                  const SizedBox(height: 8),
+                  TextFormField(controller: pedigreeInfo, decoration: const InputDecoration(labelText: 'N° de pedigree / registro (opcional)')),
+                  const SizedBox(height: 8),
+                  statusDropdown('Vacunas', vaccinated, (v) => refresh(() => vaccinated = v)),
+                  const SizedBox(height: 8),
+                  statusDropdown('Desparasitación', dewormed, (v) => refresh(() => dewormed = v)),
+                  const SizedBox(height: 8),
+                  statusDropdown('¿Está castrado/a?', neutered, (v) => refresh(() => neutered = v)),
+                  const SizedBox(height: 8),
+                  TextFormField(controller: healthInfo, maxLines: 2, decoration: const InputDecoration(labelText: 'Información de salud / observaciones')),
+                  const SizedBox(height: 8),
+                  TextFormField(controller: contactPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Teléfono / WhatsApp de contacto (privado)')),
+                  const SizedBox(height: 8),
+                  TextFormField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Descripción y qué buscás para tu mascota')),
+                ]),
               ),
-              content: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-  if (selectedImage != null)
-    ClipRRect(
-      borderRadius: BorderRadius.circular(60),
-      child: Image.file(
-        File(selectedImage!.path),
-        width: 110,
-        height: 110,
-        fit: BoxFit.cover,
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              DateTime? date;
+              if (birthDate.text.trim().isNotEmpty) {
+                date = DateTime.tryParse(birthDate.text.trim());
+                if (date == null) { _message('La fecha debe tener formato AAAA-MM-DD.'); return; }
+              }
+              final user = _client.auth.currentUser;
+              if (user == null) { _message('Iniciá sesión para publicar.'); return; }
+              try {
+                if (selectedImage != null) photoUrl = await _uploadPetPhoto(selectedImage!, user.id);
+                final data = <String, dynamic>{
+                  'name': name.text.trim(), 'photo_url': photoUrl, 'species': species,
+                  'breed': breed.text.trim().isEmpty ? null : breed.text.trim(), 'sex': sex,
+                  'birth_date': date?.toIso8601String().split('T').first,
+                  'description': description.text.trim().isEmpty ? null : description.text.trim(),
+                  'province': province.isEmpty ? null : province,
+                  'locality': locality.text.trim().isEmpty ? null : locality.text.trim(),
+                  'has_pedigree': pedigree == 'No informado' ? null : pedigree == 'Sí',
+                  'pedigree_info': pedigreeInfo.text.trim().isEmpty ? null : pedigreeInfo.text.trim(),
+                  'vaccination_status': vaccinated, 'deworming_status': dewormed,
+                  'neutered': neutered == 'No informado' ? null : neutered == 'Sí',
+                  'health_info': healthInfo.text.trim().isEmpty ? null : healthInfo.text.trim(),
+                  'contact_phone': contactPhone.text.trim().isEmpty ? null : contactPhone.text.trim(),
+                };
+                if (editing) {
+                  final updated = await _client
+                      .from('pets')
+                      .update(data)
+                      .eq('id', pet['id'])
+                      .eq('owner_id', user.id)
+                      .select('id')
+                      .maybeSingle();
+                  if (updated == null) {
+                    throw Exception(
+                      'No se modificó ningún registro. Verificá que la mascota siga perteneciendo a tu cuenta y que tengas permiso para editarla.',
+                    );
+                  }
+                } else {
+                  await _client
+                      .from('pets')
+                      .insert({'owner_id': user.id, ...data})
+                      .select('id')
+                      .single();
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } catch (e) {
+                if (mounted) {
+                  _message('No se pudo guardar la mascota: ${e.toString()}');
+                }
+              }
+            }, child: Text(editing ? 'Guardar cambios' : 'Publicar mascota')),
+          ],
+        ),
       ),
-    )
-  else if (photoUrl != null && photoUrl!.isNotEmpty)
-    ClipRRect(
-      borderRadius: BorderRadius.circular(60),
-      child: Image.network(
-        photoUrl!,
-        width: 110,
-        height: 110,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            const Icon(Icons.pets, size: 60),
-      ),
-    )
-  else
-    const CircleAvatar(
-      radius: 55,
-      child: Icon(Icons.pets, size: 45),
-    ),
-
-  const SizedBox(height: 12),
-
-  OutlinedButton.icon(
-    onPressed: () async {
-      final picker = ImagePicker();
-      final image = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 80,
-      );
-
-      if (image != null) {
-        refresh(() => selectedImage = image);
-      }
-    },
-    icon: const Icon(Icons.photo_library),
-    label: const Text('Elegir foto'),
-  ),
-
-  const SizedBox(height: 16),
-
-  TextFormField(
-    controller: name,
-    decoration: const InputDecoration(
-                          labelText: 'Nombre *',
-                        ),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                                ? 'Ingresá un nombre'
-                                : null,
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: species,
-                        decoration: const InputDecoration(
-                          labelText: 'Especie',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'dog',
-                            child: Text('Perro'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'cat',
-                            child: Text('Gato'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'other',
-                            child: Text('Otro'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            refresh(() => species = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: breed,
-                        decoration: const InputDecoration(
-                          labelText: 'Raza',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value: sex,
-                        decoration: const InputDecoration(
-                          labelText: 'Sexo',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'unknown',
-                            child: Text('No especificado'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'female',
-                            child: Text('Hembra'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'male',
-                            child: Text('Macho'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            refresh(() => sex = value);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: birthDate,
-                        decoration: const InputDecoration(
-                          labelText: 'Nacimiento (AAAA-MM-DD)',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: description,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Descripción',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext, false);
-                  },
-                  child: const Text('Cancelar'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    if (!formKey.currentState!.validate()) return;
-
-                    DateTime? date;
-                    if (birthDate.text.trim().isNotEmpty) {
-                      date = DateTime.tryParse(birthDate.text.trim());
-                      if (date == null) {
-                        _message('Usá el formato AAAA-MM-DD.');
-                        return;
-                      }
-                    }
-
-                    final user = _client.auth.currentUser;
-                    if (user == null) return;
-if (selectedImage != null) {
-  photoUrl = await _uploadPetPhoto(selectedImage!, user.id);
-}
-                    final petData = {
-                      'name': name.text.trim(),
-                      'photo_url': photoUrl,
-                      'species': species,
-                      'breed': breed.text.trim().isEmpty
-                          ? null
-                          : breed.text.trim(),
-                      'sex': sex,
-                      'birth_date':
-                          date?.toIso8601String().split('T').first,
-                      'description': description.text.trim().isEmpty
-                          ? null
-                          : description.text.trim(),
-                    };
-
-                    try {
-                      if (editing) {
-                        await _client
-                            .from('pets')
-                            .update(petData)
-                            .eq('id', pet!['id']);
-                      } else {
-                        await _client.from('pets').insert({
-                          'owner_id': user.id,
-                          ...petData,
-                        });
-                      }
-
-                      if (dialogContext.mounted) {
-                        Navigator.pop(dialogContext, true);
-                      }
-                    } catch (e) {
-                      _message(
-                        editing
-                            ? 'Error al editar mascota: $e'
-                            : 'Error al agregar mascota: $e',
-                      );
-                    }
-                  },
-                  child: Text(
-                    editing ? 'Guardar cambios' : 'Guardar mascota',
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
     );
 
-        await Future.delayed(const Duration(milliseconds: 300));
-
-    name.dispose();
-    breed.dispose();
-    description.dispose();
-    birthDate.dispose();
-
+    // showDialog completes as soon as pop starts, not when its reverse
+    // transition has removed the TextFormFields from the widget tree.
+    // Keep their controllers alive until the dialog is fully dismissed.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    for (final c in [
+      name,
+      breed,
+      description,
+      birthDate,
+      locality,
+      pedigreeInfo,
+      healthInfo,
+      contactPhone,
+    ]) {
+      c.dispose();
+    }
     if (saved == true) {
       await _loadData();
-      if (mounted) {
-        _message(
-          editing
-              ? 'Mascota actualizada correctamente.'
-              : 'Mascota agregada correctamente.',
-        );
-      }
+      if (mounted) _message(editing ? 'Mascota actualizada.' : 'Mascota publicada correctamente.');
     }
   }
+
   Future<void> _deletePet(String petId) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -425,11 +333,11 @@ if (selectedImage != null) {
     if (confirm != true) return;
 
     try {
-      await _client.from('pets').delete().eq('id', petId);
+      await _client.from('pets').delete().eq('id', petId).eq('owner_id', _client.auth.currentUser!.id);
       await _loadData();
       if (mounted) _message('Mascota eliminada.');
     } catch (e) {
-      if (mounted) _message('Error al eliminar: $e');
+      if (mounted) _message('No se pudo eliminar la mascota: $e');
     }
   }
 
@@ -536,7 +444,28 @@ if (selectedImage != null) {
               keyboardType: TextInputType.phone,
             ),
             _field('Ciudad', _cityController),
-            _field('Provincia', _provinceController),
+            DropdownButtonFormField<String>(
+              initialValue: argentinaProvinces.contains(_provinceController.text)
+                  ? _provinceController.text
+                  : null,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Provincia',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.map_outlined),
+              ),
+              items: argentinaProvinces
+                  .map((province) => DropdownMenuItem(
+                        value: province,
+                        child: Text(province),
+                      ))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _provinceController.text = value);
+                }
+              },
+            ),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -652,7 +581,7 @@ if (selectedImage != null) {
                             const SizedBox(height: 4),
                             Text(
                               '${_speciesName(pet['species'])}'
-                              '${pet['breed'] == null ? '' : ' · ${pet['breed']}'}',
+                              '${pet['breed'] == null ? '' : ', ${pet['breed']}'}',
                               style: const TextStyle(color: _muted),
                             ),
                           ],
@@ -672,44 +601,6 @@ if (selectedImage != null) {
                 ),
                 );
               }),
-              const SizedBox(height: 30),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: const Text('Cerrar sesión'),
-                        content: const Text(
-                          '¿Querés salir de tu cuenta de PET CONECTA?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () =>
-                                Navigator.pop(dialogContext, false),
-                            child: const Text('Cancelar'),
-                          ),
-                          FilledButton(
-                            onPressed: () =>
-                                Navigator.pop(dialogContext, true),
-                            child: const Text('Cerrar sesión'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirm == true) {
-                      await _client.auth.signOut();
-                    }
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Cerrar sesión'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                ),
-              ),
           ],
         ),
       ),

@@ -1,6 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+bool supabaseInitialized = false;
+String? supabaseInitializationError;
 
 const authForest = Color(0xFF174B3A);
 const authEmerald = Color(0xFF23845B);
@@ -8,29 +10,23 @@ const authCream = Color(0xFFF8F7F2);
 const authGold = Color(0xFFC6A66B);
 const authMuted = Color(0xFF78847D);
 
-
 class AuthGate extends StatelessWidget {
   final WidgetBuilder homeBuilder;
-  final bool supabaseInitialized;
 
   const AuthGate({
     super.key,
     required this.homeBuilder,
-    required this.supabaseInitialized,
   });
 
   @override
   Widget build(BuildContext context) {
     if (!supabaseInitialized) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'No se pudo conectar con Supabase.\n'
-              'Revisá la configuración de la aplicación.',
-              textAlign: TextAlign.center,
-            ),
+          child: Text(
+            supabaseInitializationError ??
+                'No se pudo conectar con Supabase.\nRevisá la configuración de la aplicación.',
+            textAlign: TextAlign.center,
           ),
         ),
       );
@@ -192,9 +188,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            _isLogin
-                                ? '¡Qué bueno verte!'
-                                : 'Creá tu cuenta',
+                            _isLogin ? '¡Qué bueno verte!' : 'Creá tu cuenta',
                             style: const TextStyle(
                               color: authForest,
                               fontSize: 24,
@@ -215,8 +209,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               label: 'Nombre completo',
                               icon: Icons.person_outline,
                               validator: (value) {
-                                if (value == null ||
-                                    value.trim().isEmpty) {
+                                if (value == null || value.trim().isEmpty) {
                                   return 'Ingresá tu nombre';
                                 }
                                 return null;
