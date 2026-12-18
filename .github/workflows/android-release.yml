@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+env:
+  SUPABASE_URL: https://uzpzzetvfxxeodvxjxaj.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -53,18 +57,13 @@ jobs:
             exit 1
           fi
 
-      - name: Verificar configuracion de Supabase
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      - name: Verificar configuracion publica de Supabase
         run: |
-          test -n "$SUPABASE_URL" || (echo "Falta el secreto SUPABASE_URL" && exit 1)
-          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "Falta el secreto SUPABASE_PUBLISHABLE_KEY" && exit 1)
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) echo "La clave configurada no es publishable" && exit 1 ;; esac
 
       - name: Compilar APK Release
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --release \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
