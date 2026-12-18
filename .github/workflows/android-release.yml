@@ -78,11 +78,13 @@ jobs:
           retention-days: 30
 
       - name: Publicar APK en GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "build/app/outputs/flutter-apk/app-release.apk#PET_CONECTA_${APP_VERSION}.apk" \
-            --title "PET CONECTA ${APP_VERSION}" \
-            --generate-notes
+          RELEASE_TAG="v${APP_VERSION}"
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --title "PET CONECTA ${APP_VERSION}" --generate-notes
+          gh release upload "$RELEASE_TAG" \
+            "build/app/outputs/flutter-apk/app-release.apk#app-release.apk" \
+            --clobber
