@@ -10,29 +10,62 @@ const authCream = Color(0xFFF8F7F2);
 const authGold = Color(0xFFC6A66B);
 const authMuted = Color(0xFF78847D);
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   final WidgetBuilder homeBuilder;
   const AuthGate({super.key, required this.homeBuilder});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _recoveringPassword = false;
+  late final StreamSubscription<AuthState> _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      if (!mounted) return;
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        setState(() => _recoveringPassword = true);
+      } else if (state.event == AuthChangeEvent.signedOut) {
+        setState(() => _recoveringPassword = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!supabaseInitialized) {
       return Scaffold(
         body: Center(
-          child: Text(
-            supabaseInitializationError ??
-                'No se pudo conectar con Supabase.\\nRevisá la configuración de la aplicación.',
-            textAlign: TextAlign.center,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              supabaseInitializationError ??
+                  'No se pudo conectar con Supabase. Revisá la configuración de la aplicación.',
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
     }
 
+    if (_recoveringPassword) return const PasswordRecoveryScreen();
+
     return StreamBuilder<AuthState>(
       stream: Supabase.instance.client.auth.onAuthStateChange,
       builder: (context, snapshot) {
         if (Supabase.instance.client.auth.currentSession != null) {
-          return homeBuilder(context);
+          return widget.homeBuilder(context);
         }
         return const AuthScreen();
       },
@@ -92,16 +125,16 @@ class _AuthScreenState extends State<AuthScreen> {
         );
         if (response.session == null) {
           _showMessage(
-            '¡Registro realizado! Revisá tu correo para confirmar tu cuenta.',
+            'Registro realizado. Revisá tu correo y confirmá la cuenta antes de iniciar sesión.',
           );
         } else {
           _showMessage('¡Tu cuenta fue creada correctamente!');
         }
       }
     } on AuthException catch (error) {
-      _showMessage(error.message);
+      _showMessage(_friendlyAuthError(error.message));
     } catch (_) {
-      _showMessage('Ocurrió un error. Intentá nuevamente.');
+      _showMessage('No se pudo completar la operación. Revisá tu conexión e intentá nuevamente.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -109,8 +142,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
-    if (email.isEmpty ||
-        !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email)) {
+    if (email.isEmpty) {
       _showMessage('Ingresá tu correo electrónico para recuperar la contraseña.');
       return;
     }
@@ -120,14 +152,33 @@ class _AuthScreenState extends State<AuthScreen> {
         email,
         redirectTo: 'petconecta://reset-password/',
       );
-      _showMessage('Te enviamos un correo para restablecer tu contraseña.');
+      _showMessage(
+        'Si el correo está registrado, recibirás un enlace para crear una contraseña nueva. Revisá también Spam.',
+      );
     } on AuthException catch (error) {
-      _showMessage(error.message);
+      _showMessage(_friendlyAuthError(error.message));
     } catch (_) {
-      _showMessage('No se pudo enviar el correo. Intentá nuevamente.');
+      _showMessage('No se pudo enviar el correo. Intentá nuevamente más tarde.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _friendlyAuthError(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('invalid login credentials')) {
+      return 'Correo o contraseña incorrectos.';
+    }
+    if (value.contains('email not confirmed')) {
+      return 'Primero confirmá tu correo desde el enlace que te enviamos.';
+    }
+    if (value.contains('user already registered')) {
+      return 'Ese correo ya tiene una cuenta. Iniciá sesión o recuperá tu contraseña.';
+    }
+    if (value.contains('password')) {
+      return 'La contraseña no cumple los requisitos. Usá al menos 8 letras o números.';
+    }
+    return message;
   }
 
   @override
@@ -251,8 +302,6 @@ class _AuthScreenState extends State<AuthScreen> {
                                 if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
                                   return 'Usá solamente letras y números, sin símbolos';
                                 }
-                              } else if (value.length < 6) {
-                                return 'La contraseña debe tener al menos 6 caracteres';
                               }
                               return null;
                             },
@@ -278,13 +327,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ),
                               child: _loading
-                                  ? const CircularProgressIndicator(
-                                      color: Colors.white,
-                                    )
+                                  ? const CircularProgressIndicator(color: Colors.white)
                                   : Text(
-                                      _isLogin
-                                          ? 'INICIAR SESIÓN'
-                                          : 'CREAR CUENTA',
+                                      _isLogin ? 'INICIAR SESIÓN' : 'CREAR CUENTA',
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         letterSpacing: 1,
@@ -343,6 +388,8 @@ class _AuthScreenState extends State<AuthScreen> {
       validator: validator,
       keyboardType: keyboardType,
       obscureText: obscureText,
+      autocorrect: false,
+      enableSuggestions: !obscureText,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, color: authEmerald),
@@ -354,6 +401,149 @@ class _AuthScreenState extends State<AuthScreen> {
           borderSide: BorderSide.none,
         ),
         errorMaxLines: 2,
+      ),
+    );
+  }
+}
+
+class PasswordRecoveryScreen extends StatefulWidget {
+  const PasswordRecoveryScreen({super.key});
+
+  @override
+  State<PasswordRecoveryScreen> createState() => _PasswordRecoveryScreenState();
+}
+
+class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _loading = false;
+  bool _hidePassword = true;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: _passwordController.text),
+      );
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Contraseña actualizada. Ya podés iniciar sesión.')),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo cambiar la contraseña. Solicitá un enlace nuevo e intentá otra vez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: authCream,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Icon(Icons.lock_reset_rounded, color: authForest, size: 58),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Crear nueva contraseña',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: authForest, fontSize: 23, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Ingresá una contraseña nueva para volver a tu cuenta.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: authMuted),
+                        ),
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _hidePassword,
+                          autocorrect: false,
+                          decoration: InputDecoration(
+                            labelText: 'Nueva contraseña',
+                            prefixIcon: const Icon(Icons.lock_outline, color: authEmerald),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                              icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.length < 8) {
+                              return 'Usá al menos 8 caracteres';
+                            }
+                            if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
+                              return 'Usá solamente letras y números';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _confirmController,
+                          obscureText: _hidePassword,
+                          autocorrect: false,
+                          decoration: const InputDecoration(
+                            labelText: 'Repetir contraseña',
+                            prefixIcon: Icon(Icons.lock_outline, color: authEmerald),
+                          ),
+                          validator: (value) => value != _passwordController.text
+                              ? 'Las contraseñas no coinciden'
+                              : null,
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: _loading ? null : _savePassword,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: authForest,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: _loading
+                                ? const CircularProgressIndicator(color: Colors.white)
+                                : const Text('GUARDAR NUEVA CONTRASEÑA'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
