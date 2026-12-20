@@ -220,10 +220,8 @@ class _AuthScreenState extends State<AuthScreen> {
                             icon: Icons.email_outlined,
                             keyboardType: TextInputType.emailAddress,
                             validator: (value) =>
-                                value == null ||
-                                        !RegExp(r'^[^@]+@[^@]+\.[^@]+$')
-                                            .hasMatch(value.trim())
-                                    ? 'Ingresá un correo válido'
+                                value == null || value.trim().isEmpty
+                                    ? 'Ingresá tu correo electrónico'
                                     : null,
                           ),
                           const SizedBox(height: 16),
