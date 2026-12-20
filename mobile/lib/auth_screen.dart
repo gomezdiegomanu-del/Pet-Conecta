@@ -110,7 +110,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty ||
-        !RegExp(r'^[^@]+@[^@]+\\.[^@]+$').hasMatch(email)) {
+        !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email)) {
       _showMessage('Ingresá tu correo electrónico para recuperar la contraseña.');
       return;
     }
@@ -221,7 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             keyboardType: TextInputType.emailAddress,
                             validator: (value) =>
                                 value == null ||
-                                        !RegExp(r'^[^@]+@[^@]+\\.[^@]+$')
+                                        !RegExp(r'^[^@]+@[^@]+\.[^@]+$')
                                             .hasMatch(value.trim())
                                     ? 'Ingresá un correo válido'
                                     : null,
