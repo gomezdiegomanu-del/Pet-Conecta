@@ -86,12 +86,22 @@ jobs:
             echo "::error::El secret ANDROID_KEYSTORE_BASE64 está vacío o no contiene un keystore válido."
             exit 1
           fi
-          # Validar el archivo y la contraseña antes de iniciar Gradle.
-          if ! keytool -list -keystore android/app/upload-keystore.jks -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::No se pudo abrir upload-keystore.jks. Revisá que ANDROID_KEYSTORE_BASE64 sea el Base64 del archivo JKS original y que alias/contraseña correspondan. No generes una clave nueva: debe ser la misma que firmó la versión publicada."
+          # Verificar que el Base64 corresponda exactamente al keystore estable guardado.
+          KEYSTORE_SHA256="$(sha256sum android/app/upload-keystore.jks | cut -d' ' -f1)"
+          if [ "$KEYSTORE_SHA256" != "ad79eb515d05152a176ac5f3664cbdda2c615c32002e8c2471fec8ad35a5b65c" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 no corresponde al archivo JKS estable de PET CONECTA. Volvé a cargar el Base64 del archivo original."
             exit 1
           fi
-          echo "Keystore JKS validado correctamente."
+          # Diagnosticar por separado contraseña del almacén y alias, sin mostrar secretos.
+          if ! keytool -list -keystore android/app/upload-keystore.jks -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::El archivo JKS es correcto, pero ANDROID_KEYSTORE_PASSWORD no coincide."
+            exit 1
+          fi
+          if ! keytool -list -keystore android/app/upload-keystore.jks -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::El archivo JKS y la contraseña son correctos, pero ANDROID_KEY_ALIAS no coincide."
+            exit 1
+          fi
+          echo "Keystore JKS, hash, contraseña y alias validados correctamente."
           cat > android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
