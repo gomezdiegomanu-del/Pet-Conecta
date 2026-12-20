@@ -92,6 +92,7 @@ class _AuthScreenState extends State<AuthScreen> {
         final response = await auth.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
+          emailRedirectTo: 'petconecta://login-callback/',
           data: {
             'full_name': _nameController.text.trim(),
           },
