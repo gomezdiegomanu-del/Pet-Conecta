@@ -250,8 +250,118 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                             ),
                             validator: (value) {
-                              if (value == null || value.length < 6) {
-                                return 'Usá al menos 6 caracteres';
+                              if (value == null || value.isEmpty) {
+                                return 'Ingresá una contraseña';
+                              }
+                              if (!_isLogin) {
+                                if (value.length < 8) {
+                                  return 'Usá al menos 8 caracteres';
+                                }
+                                if (!RegExp(r'^[A-Za-z0-9]+
+                          ),
+                          const SizedBox(height: 25),
+                          SizedBox(
+                            height: 54,
+                            child: ElevatedButton(
+                              onPressed: _loading ? null : _submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: authForest,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                              ),
+                              child: _loading
+                                  ? const CircularProgressIndicator(
+                                      color: Colors.white,
+                                    )
+                                  : Text(
+                                      _isLogin
+                                          ? 'INICIAR SESIÓN'
+                                          : 'CREAR CUENTA',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 1,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          TextButton(
+                            onPressed: _loading
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _isLogin = !_isLogin;
+                                    });
+                                    _formKey.currentState?.reset();
+                                  },
+                            child: Text(
+                              _isLogin
+                                  ? '¿No tenés cuenta? Crear cuenta'
+                                  : '¿Ya tenés cuenta? Iniciar sesión',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: authEmerald,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  const Text(
+                    'Conectá, cuidá y compartí.',
+                    style: TextStyle(
+                      color: authMuted,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    bool obscureText = false,
+    Widget? suffix,
+  }) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: authEmerald),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: authCream,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        errorMaxLines: 2,
+      ),
+    );
+  }
+}
+).hasMatch(value)) {
+                                  return 'Usá solamente letras y números, sin símbolos';
+                                }
+                              } else if (value.length < 6) {
+                                return 'La contraseña debe tener al menos 6 caracteres';
                               }
                               return null;
                             },
