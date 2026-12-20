@@ -80,7 +80,18 @@ jobs:
               exit 1
             fi
           done
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          # El secret debe contener el archivo JKS codificado en Base64, sin texto adicional.
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
+          if [ ! -s android/app/upload-keystore.jks ]; then
+            echo "::error::El secret ANDROID_KEYSTORE_BASE64 está vacío o no contiene un keystore válido."
+            exit 1
+          fi
+          # Validar el archivo y la contraseña antes de iniciar Gradle.
+          if ! keytool -list -keystore android/app/upload-keystore.jks -storetype JKS -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::No se pudo abrir upload-keystore.jks. Revisá que ANDROID_KEYSTORE_BASE64 sea el Base64 del archivo JKS original y que alias/contraseña correspondan. No generes una clave nueva: debe ser la misma que firmó la versión publicada."
+            exit 1
+          fi
+          echo "Keystore JKS validado correctamente."
           cat > android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
