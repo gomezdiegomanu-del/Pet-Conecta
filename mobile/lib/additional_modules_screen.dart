@@ -487,8 +487,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (ext == 'pdf') {
         final pdfText = String.fromCharCodes(bytes);
         if (!pdfText.startsWith('%PDF-')) { _message('El archivo no parece ser un PDF válido.'); return; }
-        final pageObjects = RegExp(r'/Type\\s*/Page\\b').allMatches(pdfText).length;
-        final pageTreeCounts = RegExp(r'/Count\\s+(\\d+)').allMatches(pdfText)
+        final pageObjects = RegExp(r'/Type\s*/Page\b').allMatches(pdfText).length;
+        final pageTreeCounts = RegExp(r'/Count\s+(\d+)').allMatches(pdfText)
             .map((match) => int.tryParse(match.group(1) ?? '') ?? 0).toList();
         final declaredPages = pageTreeCounts.isEmpty ? 0 : pageTreeCounts.reduce((a, b) => a > b ? a : b);
         if (pageObjects > 1 || declaredPages > 1) { _message('El PDF debe tener una sola carilla.'); return; }
