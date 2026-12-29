@@ -51,7 +51,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     if (bytes.length > 10 * 1024 * 1024) throw Exception('La imagen supera el límite de 10 MB.');
     final ext = file.name.toLowerCase().split('.').last;
     final mime = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
-    final path = 'campaigns/\${DateTime.now().microsecondsSinceEpoch}.\$ext';
+    final path = 'campaigns/${DateTime.now().microsecondsSinceEpoch}.$ext';
     await db.storage.from('app-announcements').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime));
     return db.storage.from('app-announcements').getPublicUrl(path);
   }
@@ -105,7 +105,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
             onPressed: uploading ? null : () async {
               refresh(() => uploading = true);
               try { final url = await _uploadImage(); if (url != null) refresh(() => image = url); }
-              catch (e) { message('No se pudo subir la imagen: \$e'); }
+              catch (e) { message('No se pudo subir la imagen: $e'); }
               finally { refresh(() => uploading = false); }
             },
             icon: uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.image_outlined),
@@ -142,7 +142,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
       else { await db.from('app_announcements').update(data).eq('id', ad['id']); }
       message('Anuncio guardado.');
       await _load();
-    } catch (e) { message('No se pudo guardar: \$e'); }
+    } catch (e) { message('No se pudo guardar: $e'); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -159,7 +159,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
       }
       await db.from('app_announcements').update(patch).eq('id', ad['id']);
       await _load();
-    } catch (e) { message('No se pudo cambiar el estado: \$e'); }
+    } catch (e) { message('No se pudo cambiar el estado: $e'); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -172,7 +172,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     if (ok != true) return;
     setState(() => busy = true);
     try { await db.from('app_announcements').delete().eq('id', ad['id']); await _load(); message('Anuncio eliminado.'); }
-    catch (e) { message('No se pudo eliminar: \$e'); }
+    catch (e) { message('No se pudo eliminar: $e'); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -182,7 +182,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     return ad['status']?.toString() ?? ((ad['active'] == true) ? 'active' : 'paused');
   }
   String _stateLabel(String s) => switch (s) {'active' => 'Activo', 'paused' => 'Pausado', 'blocked' => 'Bloqueado', 'draft' => 'Borrador', 'expired' => 'Vencido', _ => s};
-  String _date(dynamic v) { final d = DateTime.tryParse(v?.toString() ?? '')?.toLocal(); return d == null ? '—' : '\${d.day.toString().padLeft(2, '0')}/\${d.month.toString().padLeft(2, '0')}/\${d.year}'; }
+  String _date(dynamic v) { final d = DateTime.tryParse(v?.toString() ?? '')?.toLocal(); return d == null ? '—' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}'; }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -202,12 +202,12 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(ad['title']?.toString() ?? 'Anuncio', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF174B3A), fontSize: 16)),
               Text(ad['advertiser_name']?.toString() ?? 'Sin anunciante'),
-              Text(ad['advertiser_type'] == 'national' ? 'Nacional' : 'Local\${(ad['city'] ?? '').toString().isEmpty ? '' : ' · \${ad['city']}, \${ad['province'] ?? ''}'}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
-              Text('\${_stateLabel(state)} · Vence: \${_date(ad['expires_at'])}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(ad['advertiser_type'] == 'national' ? 'Nacional' : 'Local${(ad['city'] ?? '').toString().isEmpty ? '' : ' · ${ad['city']}, ${ad['province'] ?? ''}'}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              Text('${_stateLabel(state)} · Vence: ${_date(ad['expires_at'])}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             ])),
           ]),
           const SizedBox(height: 10),
-          Wrap(spacing: 12, runSpacing: 5, children: [Text('Vistas: \${m['impression'] ?? 0}'), Text('Clics: \${m['click'] ?? 0}'), Text('WhatsApp: \${m['whatsapp_click'] ?? 0}'), Text('Web: \${m['website_click'] ?? 0}')]),
+          Wrap(spacing: 12, runSpacing: 5, children: [Text('Vistas: ${m['impression'] ?? 0}'), Text('Clics: ${m['click'] ?? 0}'), Text('WhatsApp: ${m['whatsapp_click'] ?? 0}'), Text('Web: ${m['website_click'] ?? 0}')]),
           const Divider(height: 18),
           Wrap(spacing: 2, runSpacing: 0, children: [
             TextButton.icon(onPressed: busy ? null : () => _edit(ad), icon: const Icon(Icons.edit_outlined), label: const Text('Editar')),
