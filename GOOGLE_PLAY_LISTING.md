@@ -5,6 +5,7 @@
 - Nombre de la aplicación: PET CONECTA
 - Versión de preparación: 0.2.4 (versionCode 9)
 - Paquete Android conservado para compatibilidad con instalaciones directas anteriores: `com.example.pet_conecta`
+- **Decisión pendiente antes del primer envío a Play:** `com.example.pet_conecta` es un identificador de prueba. Conviene elegir un ID definitivo de marca antes de publicar; cambiarlo obliga a instalar la app como una aplicación nueva y las instalaciones anteriores no se actualizarán automáticamente.
 - Target API: 36 (Android 16)
 - Archivo para Google Play: `app-release.aab` (firmado con la clave de carga)
 - Archivo para descarga directa: `app-release.apk`
