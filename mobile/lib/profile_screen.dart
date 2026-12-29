@@ -522,14 +522,14 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
 
   Future<void> _openTerms() async {
     final uri = Uri.parse(
-      'https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/terms.html',
+      'https://gomezdiegomanu-del.github.io/Pet-Conecta/terms.html',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _openPrivacyPolicy() async {
     final uri = Uri.parse(
-      'https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/privacy.html',
+      'https://gomezdiegomanu-del.github.io/Pet-Conecta/privacy.html',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
