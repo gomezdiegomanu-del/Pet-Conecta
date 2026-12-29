@@ -7,6 +7,7 @@ import 'adoptions_screen.dart';
 import 'veterinary_services_screen.dart';
 import 'lost_found_screen.dart';
 import 'additional_modules_screen.dart';
+import 'public_announcements.dart';
 
 const forest = Color(0xFF174B3A);
 const emerald = Color(0xFF23845B);
@@ -470,7 +471,9 @@ class _HomeShellState extends State<HomeShell> {
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 18),
+          const PublicAnnouncements(),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
