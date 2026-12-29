@@ -196,6 +196,20 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
           else if (_error != null)
             _retry(_error!, _load)
           else ...[
+            const Text(
+              'Herramienta de búsqueda',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _green,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Todos los filtros son opcionales. Si no completás ninguno, vas a ver todas las publicaciones.',
+              style: TextStyle(color: _muted, height: 1.4),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
@@ -239,7 +253,7 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
             DropdownButtonFormField<String>(
               initialValue: _speciesFilter,
               decoration: const InputDecoration(
-                  labelText: 'Especie', border: OutlineInputBorder()),
+                  labelText: 'Especie (opcional)', border: OutlineInputBorder()),
               items: const [
                 DropdownMenuItem(
                     value: 'all', child: Text('Todas las especies')),
@@ -254,7 +268,7 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
             DropdownButtonFormField<String>(
               initialValue: _sexFilter,
               decoration: const InputDecoration(
-                  labelText: 'Sexo', border: OutlineInputBorder()),
+                  labelText: 'Sexo (opcional)', border: OutlineInputBorder()),
               items: const [
                 DropdownMenuItem(value: 'all', child: Text('Cualquier sexo')),
                 DropdownMenuItem(value: 'female', child: Text('Hembra')),
@@ -268,7 +282,7 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
             DropdownButtonFormField<String>(
               initialValue: _ageFilter,
               decoration: const InputDecoration(
-                labelText: 'Edad que preferís',
+                labelText: 'Edad que preferís (opcional)',
                 border: OutlineInputBorder(),
               ),
               items: const [
