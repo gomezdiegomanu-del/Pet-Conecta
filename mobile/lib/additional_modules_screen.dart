@@ -25,6 +25,8 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
   String _speciesFilter = 'all';
   String _sexFilter = 'all';
   String _breedFilter = '';
+  String _provinceFilter = '';
+  String _localityFilter = '';
   String _ageFilter = 'all';
   @override
   void initState() {
@@ -153,11 +155,17 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
   List<Map<String, dynamic>> get _filteredPets {
     final query = _search.text.trim().toLowerCase();
     final breedQuery = _breedFilter.trim().toLowerCase();
+    final provinceQuery = _provinceFilter.trim().toLowerCase();
+    final localityQuery = _localityFilter.trim().toLowerCase();
     return _pets.where((pet) {
       final speciesOk = _speciesFilter == 'all' || pet['species'] == _speciesFilter;
       final sexOk = _sexFilter == 'all' || pet['sex'] == _sexFilter;
       final breed = (pet['breed'] ?? '').toString().toLowerCase();
       final breedOk = breedQuery.isEmpty || breed.contains(breedQuery);
+      final province = (pet['province'] ?? '').toString().toLowerCase();
+      final locality = (pet['locality'] ?? '').toString().toLowerCase();
+      final provinceOk = provinceQuery.isEmpty || province.contains(provinceQuery);
+      final localityOk = localityQuery.isEmpty || locality.contains(localityQuery);
       final age = _ageInYears(pet['birth_date']);
       final ageOk = switch (_ageFilter) {
         'puppy' => age != null && age < 1,
@@ -167,7 +175,7 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
         _ => true,
       };
       final text = '${pet['name'] ?? ''} ${pet['breed'] ?? ''} ${pet['description'] ?? ''}'.toLowerCase();
-      return speciesOk && sexOk && breedOk && ageOk && (query.isEmpty || text.contains(query));
+      return speciesOk && sexOk && breedOk && provinceOk && localityOk && ageOk && (query.isEmpty || text.contains(query));
     }).toList();
   }
 
@@ -201,9 +209,29 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
             TextField(
               onChanged: (value) => setState(() => _breedFilter = value),
               decoration: const InputDecoration(
-                labelText: 'Raza que buscás',
+                labelText: 'Raza que buscás (opcional)',
                 hintText: 'Ej.: Labrador, Caniche, Siamés...',
                 prefixIcon: Icon(Icons.pets),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (value) => setState(() => _provinceFilter = value),
+              decoration: const InputDecoration(
+                labelText: 'Provincia (opcional)',
+                hintText: 'Dejá vacío para ver todas las provincias',
+                prefixIcon: Icon(Icons.map_outlined),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (value) => setState(() => _localityFilter = value),
+              decoration: const InputDecoration(
+                labelText: 'Localidad (opcional)',
+                hintText: 'Dejá vacío para ver todas las localidades',
+                prefixIcon: Icon(Icons.location_city_outlined),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -252,7 +280,21 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
               ],
               onChanged: (value) => setState(() => _ageFilter = value ?? 'all'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _search.clear();
+                _breedFilter = '';
+                _provinceFilter = '';
+                _localityFilter = '';
+                _speciesFilter = 'all';
+                _sexFilter = 'all';
+                _ageFilter = 'all';
+              }),
+              icon: const Icon(Icons.filter_alt_off),
+              label: const Text('Limpiar filtros y ver todas las publicaciones'),
+            ),
+            const SizedBox(height: 6),
             if (_filteredPets.isEmpty)
               const _Empty(
                   text:
