@@ -86,7 +86,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
         content: SizedBox(width: 500, child: SingleChildScrollView(child: Form(key: key, child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextFormField(controller: advertiser, decoration: const InputDecoration(labelText: 'Anunciante / empresa'), validator: (v) => v == null || v.trim().isEmpty ? 'Campo obligatorio' : null),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'Alcance'), items: const [DropdownMenuItem(value: 'local', child: Text('Local')), DropdownMenuItem(value: 'national', child: Text('Nacional'))], onChanged: (v) => refresh(() => type = v ?? 'local')),
+          DropdownButtonFormField<String>(initialValue: type, decoration: const InputDecoration(labelText: 'Alcance'), items: const [DropdownMenuItem(value: 'local', child: Text('Local')), DropdownMenuItem(value: 'national', child: Text('Nacional'))], onChanged: (v) => refresh(() => type = v ?? 'local')),
           const SizedBox(height: 8),
           TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Título'), validator: (v) => v == null || v.trim().isEmpty ? 'Campo obligatorio' : null),
           const SizedBox(height: 8),
@@ -115,11 +115,11 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           Row(children: [
             Expanded(child: TextFormField(controller: duration, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duración'), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n < 1 || n > 365 ? '1 a 365' : null; })),
             const SizedBox(width: 8),
-            Expanded(child: DropdownButtonFormField<String>(value: unit, decoration: const InputDecoration(labelText: 'Unidad'), items: const [DropdownMenuItem(value: 'hours', child: Text('Horas')), DropdownMenuItem(value: 'days', child: Text('Días')), DropdownMenuItem(value: 'weeks', child: Text('Semanas')), DropdownMenuItem(value: 'months', child: Text('Meses'))], onChanged: (v) => refresh(() => unit = v ?? 'days'))),
+            Expanded(child: DropdownButtonFormField<String>(initialValue: unit, decoration: const InputDecoration(labelText: 'Unidad'), items: const [DropdownMenuItem(value: 'hours', child: Text('Horas')), DropdownMenuItem(value: 'days', child: Text('Días')), DropdownMenuItem(value: 'weeks', child: Text('Semanas')), DropdownMenuItem(value: 'months', child: Text('Meses'))], onChanged: (v) => refresh(() => unit = v ?? 'days'))),
           ]),
           const SizedBox(height: 8),
-          DropdownButtonFormField<String>(value: status, decoration: const InputDecoration(labelText: 'Estado'), items: const [DropdownMenuItem(value: 'draft', child: Text('Borrador')), DropdownMenuItem(value: 'active', child: Text('Activo')), DropdownMenuItem(value: 'paused', child: Text('Pausado')), DropdownMenuItem(value: 'blocked', child: Text('Bloqueado'))], onChanged: (v) => refresh(() => status = v ?? 'draft')),
-        ]))),
+          DropdownButtonFormField<String>(initialValue: status, decoration: const InputDecoration(labelText: 'Estado'), items: const [DropdownMenuItem(value: 'draft', child: Text('Borrador')), DropdownMenuItem(value: 'active', child: Text('Activo')), DropdownMenuItem(value: 'paused', child: Text('Pausado')), DropdownMenuItem(value: 'blocked', child: Text('Bloqueado'))], onChanged: (v) => refresh(() => status = v ?? 'draft')),
+        ])))),
         actions: [
           TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
           FilledButton(onPressed: uploading ? null : () {
