@@ -491,6 +491,28 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int selected = 0;
   bool _openPetFormOnProfile = false;
+  bool _isAdmin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAdminAccess();
+  }
+
+  Future<void> _loadAdminAccess() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final row = await Supabase.instance.client
+          .from('admin_users')
+          .select('user_id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (mounted) setState(() => _isAdmin = row != null);
+    } catch (_) {
+      if (mounted) setState(() => _isAdmin = false);
+    }
+  }
 
   int get navigationIndex {
     if (selected == 0) return 0;
@@ -583,7 +605,7 @@ class _HomeShellState extends State<HomeShell> {
                                       : selected == 8
                                           ? const CommunityScreen()
                                           : selected == 9
-                                              ? const AdminScreen()
+                                              ? (_isAdmin ? const AdminScreen() : buildHome())
                                               : buildModule(section),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
@@ -617,6 +639,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget buildHome() {
+    final visibleSections = sections.asMap().entries
+        .where((entry) => entry.key > 0 && (entry.key != 9 || _isAdmin))
+        .toList();
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       child: Column(
@@ -638,7 +663,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               Text(
-                '${sections.length - 1} secciones',
+                '${visibleSections.length} secciones',
                 style: TextStyle(
                   color: muted,
                   fontSize: 12,
@@ -651,7 +676,7 @@ class _HomeShellState extends State<HomeShell> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: sections.length - 1,
+            itemCount: visibleSections.length,
             gridDelegate:
                 const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
@@ -660,10 +685,11 @@ class _HomeShellState extends State<HomeShell> {
               childAspectRatio: 1.16,
             ),
             itemBuilder: (context, index) {
-              final section = sections[index + 1];
+              final entry = visibleSections[index];
+              final section = entry.value;
               return ModuleCard(
                 section: section,
-                onTap: () => openSection(index + 1),
+                onTap: () => openSection(entry.key),
               );
             },
           ),
