@@ -184,6 +184,12 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
         TextEditingController(text: business?['website']?.toString() ?? '');
     final hours = TextEditingController(
         text: business?['opening_hours']?.toString() ?? '');
+    final matricula = TextEditingController(
+        text: business?['matricula']?.toString() ?? '');
+    final matriculaConsejo = TextEditingController(
+        text: business?['matricula_consejo']?.toString() ?? '');
+    final matriculaProvincia = TextEditingController(
+        text: business?['matricula_provincia']?.toString() ?? '');
     final existingServices = business == null
         ? <Map<String, dynamic>>[]
         : (_servicesByBusiness[business['id'].toString()] ?? []);
