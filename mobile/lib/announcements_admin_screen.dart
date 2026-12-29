@@ -166,7 +166,21 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           Text(
             _rate == null
                 ? 'Costo por aparición: configurá la tarifa para calcularlo.'
-                : 'Costo estimado por aparición: 
+                : 'Costo estimado por aparición: ' + (((displaySeconds + 9) ~/ 10) * _rate!).toString() + ' ARS',
+            style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF174B3A)),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: status,
+            decoration: const InputDecoration(labelText: 'Estado'),
+            items: const [
+              DropdownMenuItem(value: 'draft', child: Text('Borrador')),
+              DropdownMenuItem(value: 'active', child: Text('Activo')),
+              DropdownMenuItem(value: 'paused', child: Text('Pausado')),
+              DropdownMenuItem(value: 'blocked', child: Text('Bloqueado')),
+            ],
+            onChanged: (v) => refresh(() => status = v ?? 'draft'),
+          ),
         ])))),
         actions: [
           TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
