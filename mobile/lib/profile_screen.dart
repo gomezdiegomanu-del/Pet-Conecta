@@ -376,6 +376,40 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
     );
   }
 
+  Future<void> _removeUserPetPhotos(String userId) async {
+    final bucket = _client.storage.from('pet-photos');
+
+    Future<void> removeFolder(String folderPath) async {
+      final filePaths = <String>[];
+      var offset = 0;
+      while (true) {
+        final entries = await bucket.list(
+          path: folderPath,
+          searchOptions: SearchOptions(limit: 1000, offset: offset),
+        );
+        for (final entry in entries) {
+          final objectPath = '$folderPath/${entry.name}';
+          if (entry.id == null) {
+            await removeFolder(objectPath);
+          } else {
+            filePaths.add(objectPath);
+          }
+        }
+        if (entries.length < 1000) break;
+        offset += entries.length;
+      }
+
+      for (var start = 0; start < filePaths.length; start += 1000) {
+        final end = start + 1000 < filePaths.length
+            ? start + 1000
+            : filePaths.length;
+        await bucket.remove(filePaths.sublist(start, end));
+      }
+    }
+
+    await removeFolder(userId);
+  }
+
   Future<void> _deleteAccount() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -405,17 +439,9 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
       final user = _client.auth.currentUser;
       if (user == null) throw Exception('No hay una sesión activa.');
 
-      // Best-effort cleanup of the user's own pet photos before account deletion.
+      // Remove the user's pet, adoption, and lost/found photos recursively.
       try {
-        final files = await _client.storage.from('pet-photos').list(
-          path: user.id,
-          searchOptions: const SearchOptions(limit: 1000),
-        );
-        if (files.isNotEmpty) {
-          await _client.storage.from('pet-photos').remove(
-            files.map((file) => '${user.id}/${file.name}').toList(),
-          );
-        }
+        await _removeUserPetPhotos(user.id);
       } catch (_) {
         // Account deletion must remain available even if an old media object
         // cannot be removed; the database deletion is still authoritative.
