@@ -74,8 +74,8 @@ jobs:
         shell: bash
         run: |
           APP_VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1 | cut -d+ -f1)"
-          if [ "$APP_VERSION" != "0.2.5" ]; then
-            echo "Version inesperada: $APP_VERSION (se esperaba 0.2.4)"
+          if [ "$APP_VERSION" != "0.2.6" ]; then
+            echo "Version inesperada: $APP_VERSION (se esperaba 0.2.6)"
             exit 1
           fi
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
