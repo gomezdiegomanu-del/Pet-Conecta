@@ -282,6 +282,205 @@ const sections = <PetSection>[
   ),
 ];
 
+
+class HomeAdvertisingCarousel extends StatefulWidget {
+  const HomeAdvertisingCarousel({super.key});
+
+  @override
+  State<HomeAdvertisingCarousel> createState() => _HomeAdvertisingCarouselState();
+}
+
+class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
+  final _db = Supabase.instance.client;
+  final List<Map<String, dynamic>> _slides = [];
+  int _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final rows = await _db
+          .from('app_announcements')
+          .select('id,title,body,image_url,link_url,advertiser_name,whatsapp,display_seconds')
+          .eq('active', true)
+          .eq('status', 'active')
+          .lte('starts_at', now)
+          .gt('expires_at', now)
+          .order('created_at');
+
+      if (!mounted) return;
+      _slides
+        ..clear()
+        ..add({
+          'institutional': true,
+          'title': 'UN MUNDO PARA ELLOS',
+          'body': 'Todo para tu mascota, en un solo lugar.',
+        })
+        ..addAll(List<Map<String, dynamic>>.from(rows));
+      setState(() => _index = 0);
+      _schedule();
+    } catch (_) {
+      if (!mounted) return;
+      _slides
+        ..clear()
+        ..add({
+          'institutional': true,
+          'title': 'UN MUNDO PARA ELLOS',
+          'body': 'Todo para tu mascota, en un solo lugar.',
+        });
+      setState(() => _index = 0);
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    if (_slides.length < 2) {
+      _timer = Timer(const Duration(seconds: 45), _load);
+      return;
+    }
+    final seconds = (_slides[_index]['display_seconds'] as num?)?.toInt() ?? 10;
+    _timer = Timer(Duration(seconds: seconds.clamp(5, 120)), () {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _slides.length);
+      _schedule();
+    });
+  }
+
+  Future<void> _open(Map<String, dynamic> slide) async {
+    final raw = slide['link_url']?.toString();
+    if (raw == null || raw.trim().isEmpty) return;
+    final uri = Uri.tryParse(raw.trim());
+    if (uri != null && uri.hasScheme) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_slides.isEmpty) return const SizedBox(height: 210);
+    final slide = _slides[_index];
+    final institutional = slide['institutional'] == true;
+    final imageUrl = slide['image_url']?.toString();
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    return GestureDetector(
+      onTap: institutional ? null : () => _open(slide),
+      child: Container(
+        height: 218,
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: forest,
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (institutional)
+              Image.asset('assets/images/inicio.jpg', fit: BoxFit.cover)
+            else if (hasImage)
+              Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [forest, emerald],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                ),
+              )
+            else
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [forest, emerald],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+              ),
+            Container(color: Colors.black.withValues(alpha: 0.42)),
+            Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Text(
+                          institutional ? 'PET CONECTA' : 'ANUNCIANTE',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.3,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_index + 1}/${_slides.length}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    institutional
+                        ? 'UN MUNDO PARA ELLOS'
+                        : (slide['title']?.toString() ?? slide['advertiser_name']?.toString() ?? 'Anuncio'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 23,
+                      height: 1.12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    institutional
+                        ? 'Todo para tu mascota, en un solo lugar.'
+                        : (slide['body']?.toString().isNotEmpty == true
+                            ? slide['body'].toString()
+                            : (slide['advertiser_name']?.toString() ?? 'Conocé este comercio')),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -423,80 +622,7 @@ class _HomeShellState extends State<HomeShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: forest,
-              image: DecorationImage(
-                image: _sectionImage(sections[0].imageUrl),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(
-                  forest.withValues(alpha: 0.16),
-                  BlendMode.darken,
-                ),
-              ),
-              borderRadius: BorderRadius.circular(26),
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -12,
-                  bottom: -18,
-                  child: Icon(
-                    Icons.pets_rounded,
-                    size: 120,
-                    color: Colors.white.withValues(alpha: 0.09),
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: const Text(
-                        'UN MUNDO PARA ELLOS',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Todo para tu mascota,\nen un solo lugar.',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 25,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Conectamos familias, profesionales,\ncomercios y refugios.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                  ],
-                ),
-              ],
-            ),
-          ),
+          const HomeAdvertisingCarousel(),
           const SizedBox(height: 18),
           const PublicAnnouncements(),
           const SizedBox(height: 10),
