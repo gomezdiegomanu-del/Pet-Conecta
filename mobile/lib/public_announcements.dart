@@ -33,13 +33,18 @@ class _PublicAnnouncementsState extends State<PublicAnnouncements> {
       if (!mounted) return;
       timer?.cancel();
       setState(() { items = List<Map<String, dynamic>>.from(rows); index = 0; loading = false; });
-      if (items.isNotEmpty) { record('impression', items.first); schedule(); }
+      if (items.isNotEmpty) record('impression', items.first);
+      schedule();
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
 
   void schedule() {
     timer?.cancel();
     if (items.isEmpty) {
+      timer = Timer(const Duration(seconds: 60), load);
+      return;
+    }
+    if (items.length == 1) {
       timer = Timer(const Duration(seconds: 60), load);
       return;
     }
