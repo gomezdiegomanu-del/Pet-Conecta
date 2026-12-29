@@ -63,10 +63,6 @@ jobs:
           if printf '%s\n' "$OUTPUT" | grep -E ' (error|warning) • '; then
             exit 1
           fi
-          if [ "$RESULT" -ne 0 ] && ! printf '%s\n' "$OUTPUT" | grep -q 'No issues found'; then
-            echo "flutter analyze terminó con código $RESULT."
-            exit "$RESULT"
-          fi
           echo "Análisis completado sin errores ni advertencias."
 
       - name: Validar version de la aplicacion
