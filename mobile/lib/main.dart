@@ -352,7 +352,7 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
       return;
     }
     final seconds = (_slides[_index]['display_seconds'] as num?)?.toInt() ?? 10;
-    _timer = Timer(Duration(seconds: seconds.clamp(5, 120)), () {
+    _timer = Timer(Duration(seconds: seconds.clamp(5, 120).toInt()), () {
       if (!mounted) return;
       setState(() => _index = (_index + 1) % _slides.length);
       _schedule();
@@ -392,7 +392,7 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
               Image.asset('assets/images/inicio.jpg', fit: BoxFit.cover)
             else if (hasImage)
               Image.network(
-                imageUrl,
+                imageUrl!,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
                   decoration: const BoxDecoration(
