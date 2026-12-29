@@ -478,7 +478,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (bytes.length > 10 * 1024 * 1024) { _message('El archivo no puede superar los 10 MB.'); return; }
       final ext = (file.extension ?? '').toLowerCase();
       if (!['jpg', 'jpeg', 'png', 'pdf'].contains(ext)) { _message('Solo se permiten JPG, PNG o PDF.'); return; }
-      setState(() { _mediaBytes = bytes; _mediaName = file.name; _mediaMime = ext == 'pdf' ? 'application/pdf' : 'image/$ext'; });
+      setState(() { _mediaBytes = bytes; _mediaName = file.name; _mediaMime = ext == 'pdf' ? 'application/pdf' : (ext == 'png' ? 'image/png' : 'image/jpeg'); });
     } catch (error) { _message('No se pudo seleccionar el archivo: $error'); }
   }
 
