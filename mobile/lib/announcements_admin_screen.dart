@@ -56,6 +56,16 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     return db.storage.from('app-announcements').getPublicUrl(path);
   }
 
+  Future<String?> _uploadVideo() async {
+    final file = await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60));
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 50 * 1024 * 1024) throw Exception('El video supera el límite de 50 MB.');
+    final path = 'campaigns/${DateTime.now().microsecondsSinceEpoch}.mp4';
+    await db.storage.from('app-announcements').uploadBinary(path, bytes, fileOptions: const FileOptions(contentType: 'video/mp4'));
+    return db.storage.from('app-announcements').getPublicUrl(path);
+  }
+
   DateTime _expires(DateTime start, int amount, String unit) {
     if (unit == 'hours') return start.add(Duration(hours: amount));
     final days = unit == 'weeks' ? 7 : unit == 'months' ? 30 : 1;
@@ -75,6 +85,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     String unit = ad?['duration_unit']?.toString() ?? 'days';
     String status = ad?['status']?.toString() ?? 'draft';
     String? image = ad?['image_url']?.toString();
+    String mediaType = ad?['media_type']?.toString() ?? 'image';
     bool uploading = false;
     final key = GlobalKey<FormState>();
 
@@ -101,17 +112,30 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           TextFormField(controller: whatsapp, decoration: const InputDecoration(labelText: 'WhatsApp de contacto'), keyboardType: TextInputType.phone),
           const SizedBox(height: 8),
           TextFormField(controller: link, decoration: const InputDecoration(labelText: 'Enlace web'), keyboardType: TextInputType.url),
-          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
-            onPressed: uploading ? null : () async {
-              refresh(() => uploading = true);
-              try { final url = await _uploadImage(); if (url != null) refresh(() => image = url); }
-              catch (e) { message('No se pudo subir la imagen: $e'); }
-              finally { refresh(() => uploading = false); }
-            },
-            icon: uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.image_outlined),
-            label: Text(uploading ? 'Subiendo...' : 'Subir imagen / flyer'),
-          )),
-          if (image != null && image!.isNotEmpty) TextButton.icon(onPressed: () => refresh(() => image = null), icon: const Icon(Icons.delete_outline), label: const Text('Quitar imagen')),
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+              onPressed: uploading ? null : () async {
+                refresh(() => uploading = true);
+                try { final url = await _uploadImage(); if (url != null) refresh(() { image = url; mediaType = 'image'; }); }
+                catch (e) { message('No se pudo subir la imagen: $e'); }
+                finally { refresh(() => uploading = false); }
+              },
+              icon: const Icon(Icons.image_outlined),
+              label: const Text('Subir imagen / flyer'),
+            ),
+            OutlinedButton.icon(
+              onPressed: uploading ? null : () async {
+                refresh(() => uploading = true);
+                try { final url = await _uploadVideo(); if (url != null) refresh(() { image = url; mediaType = 'video'; }); }
+                catch (e) { message('No se pudo subir el video: $e'); }
+                finally { refresh(() => uploading = false); }
+              },
+              icon: const Icon(Icons.video_library_outlined),
+              label: const Text('Subir video'),
+            ),
+          ]),
+          if (uploading) const LinearProgressIndicator(),
+          if (image != null && image!.isNotEmpty) TextButton.icon(onPressed: () => refresh(() { image = null; mediaType = 'image'; }), icon: const Icon(Icons.delete_outline), label: const Text('Quitar archivo')),
           Row(children: [
             Expanded(child: TextFormField(controller: duration, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duración'), validator: (v) { final n = int.tryParse(v ?? ''); return n == null || n < 1 || n > 365 ? '1 a 365' : null; })),
             const SizedBox(width: 8),
@@ -124,7 +148,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
           FilledButton(onPressed: uploading ? null : () {
             if (!key.currentState!.validate()) return;
-            Navigator.pop(ctx, {'title': title.text.trim(), 'body': body.text.trim(), 'advertiser_name': advertiser.text.trim(), 'advertiser_type': type, 'city': city.text.trim(), 'province': province.text.trim(), 'whatsapp': whatsapp.text.trim(), 'link_url': link.text.trim(), 'image_url': image, 'duration_value': int.parse(duration.text), 'duration_unit': unit, 'status': status});
+            Navigator.pop(ctx, {'title': title.text.trim(), 'body': body.text.trim(), 'advertiser_name': advertiser.text.trim(), 'advertiser_type': type, 'city': city.text.trim(), 'province': province.text.trim(), 'whatsapp': whatsapp.text.trim(), 'link_url': link.text.trim(), 'image_url': image, 'media_type': mediaType, 'duration_value': int.parse(duration.text), 'duration_unit': unit, 'status': status});
           }, child: const Text('Guardar')),
         ],
       )),
@@ -197,7 +221,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
         final ad = ads[i]; final id = ad['id'].toString(); final state = _state(ad); final m = metrics[id] ?? const {};
         return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if ((ad['image_url'] ?? '').toString().isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(ad['image_url'].toString(), width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image_not_supported)))),
+            if ((ad['image_url'] ?? '').toString().isNotEmpty) (ad['media_type'] == 'video' ? Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFFE5F0E9), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.video_file_outlined, color: Color(0xFF174B3A), size: 32)) : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(ad['image_url'].toString(), width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image_not_supported))))),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(ad['title']?.toString() ?? 'Anuncio', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF174B3A), fontSize: 16)),
