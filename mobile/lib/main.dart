@@ -28,12 +28,6 @@ ImageProvider<Object> _sectionImage(String path) {
 Uri? _initialAppLink;
 StreamSubscription<AuthState>? _authStateSubscription;
 
-bool _isPasswordRecoveryLink(Uri? uri) {
-  return uri != null &&
-      uri.scheme == 'petconecta' &&
-      (uri.host == 'reset-password' || uri.host == 'reset-pass');
-}
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -79,7 +73,7 @@ Future<void> main() async {
 
       // On a cold start, route to the password form only if Supabase has
       // successfully established the recovery session from the callback.
-      if (_isPasswordRecoveryLink(_initialAppLink) &&
+      if (isPasswordRecoveryDeepLink(_initialAppLink) &&
           auth.currentSession != null) {
         passwordRecoveryNotifier.value = true;
       }
