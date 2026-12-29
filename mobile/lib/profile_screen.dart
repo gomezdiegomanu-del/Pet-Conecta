@@ -32,6 +32,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingAvatar = false;
+  String? _avatarUrl;
   List<Map<String, dynamic>> _pets = [];
 
   @override
@@ -78,6 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _phoneController.text = profile['phone'] ?? '';
         _cityController.text = profile['city'] ?? '';
         _provinceController.text = profile['province'] ?? ''; 
+        _avatarUrl = profile['avatar_url']?.toString();
       }
 
       final pets = await _client
@@ -98,6 +101,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _message('No se pudieron cargar tus datos: $e');
     }
   }
+  Future<void> _changeAvatar() async {
+    final user = _client.auth.currentUser;
+    if (user == null || _uploadingAvatar) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+      if (image == null || !mounted) return;
+      setState(() => _uploadingAvatar = true);
+
+      final extension = image.name.split('.').last.toLowerCase();
+      final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension)
+          ? extension
+          : 'jpg';
+      final contentType = switch (safeExtension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'image/jpeg',
+      };
+      final filePath =
+          '${user.id}/profile_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+
+      await _client.storage.from('pet-photos').uploadBinary(
+        filePath,
+        await image.readAsBytes(),
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      final url = _client.storage.from('pet-photos').getPublicUrl(filePath);
+      await _client.from('profiles').update({
+        'avatar_url': url,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', user.id);
+
+      if (!mounted) return;
+      setState(() => _avatarUrl = url);
+      _message('Foto de perfil actualizada.');
+    } catch (error) {
+      if (mounted) {
+        _message('No se pudo actualizar la foto. Revisá los permisos de imágenes e intentá nuevamente.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
   Future<void> _saveProfile() async {
     final user = _client.auth.currentUser;
     if (user == null) return;
@@ -584,16 +635,51 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
               ),
               child: Column(
                 children: [
-                  const CircleAvatar(
-                    radius: 34,
-                    backgroundColor: _mint,
-                    child: Icon(
-                      Icons.person_rounded,
-                      size: 38,
-                      color: _forest,
-                    ),
+                  Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 48,
+                        backgroundColor: _mint,
+                        backgroundImage: _avatarUrl != null && _avatarUrl!.isNotEmpty
+                            ? NetworkImage(_avatarUrl!)
+                            : null,
+                        child: _avatarUrl == null || _avatarUrl!.isEmpty
+                            ? const Icon(Icons.person_rounded, size: 48, color: _forest)
+                            : null,
+                      ),
+                      Material(
+                        color: _emerald,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _uploadingAvatar ? null : _changeAvatar,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: _uploadingAvatar
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.camera_alt_outlined,
+                                    size: 17, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: _uploadingAvatar ? null : _changeAvatar,
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+                    label: Text(_uploadingAvatar ? 'Subiendo foto...' : 'Cambiar foto'),
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     _nameController.text.isEmpty
                         ? 'Mi perfil'
