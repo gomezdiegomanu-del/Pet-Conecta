@@ -45,6 +45,12 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
           .select('pet_id')
           .eq('sender_id', user.id);
       final likedIds = likedRows.map((row) => row['pet_id'].toString()).toSet();
+      final blockedRows = await _db
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', user.id);
+      final blockedIds =
+          blockedRows.map((row) => row['blocked_id'].toString()).toSet();
       // pets aplica RLS y solo devuelve las mascotas del usuario actual.
       // Así excluimos sus propias fichas sin exponer owner_id en el directorio público.
       final ownPetRows =
@@ -53,14 +59,15 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
       final rows = await _db
           .from('pet_match_public')
           .select(
-              'id,name,photo_url,species,breed,sex,birth_date,description,created_at,province,locality,has_pedigree,vaccination_status,deworming_status,neutered')
+              'id,owner_id,name,photo_url,species,breed,sex,birth_date,description,created_at,province,locality,has_pedigree,vaccination_status,deworming_status,neutered')
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() {
         _pets = List<Map<String, dynamic>>.from(rows)
             .where((pet) =>
                 !likedIds.contains(pet['id'].toString()) &&
-                !ownPetIds.contains(pet['id'].toString()))
+                !ownPetIds.contains(pet['id'].toString()) &&
+                !blockedIds.contains(pet['owner_id']?.toString()))
             .toList();
         _loading = false;
         _error = null;
@@ -247,13 +254,23 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
                                 Text(
                                     'Castración: ${p['neutered'] == true ? 'Sí' : 'No'}'),
                               const SizedBox(height: 10),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: FilledButton.icon(
-                                  onPressed: () => _like(p),
-                                  icon: const Icon(Icons.favorite),
-                                  label: const Text('Me gusta'),
-                                ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  contentModerationMenu(
+                                    context: context,
+                                    client: _db,
+                                    contentType: 'pets',
+                                    contentId: p['id'].toString(),
+                                    contentLabel: 'este perfil de mascota',
+                                    onBlocked: () { _load(); },
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: () => _like(p),
+                                    icon: const Icon(Icons.favorite),
+                                    label: const Text('Me gusta'),
+                                  ),
+                                ],
                               ),
                             ]),
                       ),
