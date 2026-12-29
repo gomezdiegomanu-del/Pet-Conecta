@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'argentina_locations.dart';
 
 const _forest = Color(0xFF174B3A);
@@ -375,6 +376,77 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
     );
   }
 
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar cuenta'),
+        content: const Text(
+          'Esta acción es permanente. Se eliminarán tu cuenta y los datos asociados. '
+          'No podrás recuperar el acceso ni tus publicaciones. ¿Querés continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar definitivamente'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) throw Exception('No hay una sesión activa.');
+
+      // Best-effort cleanup of the user's own pet photos before account deletion.
+      try {
+        final files = await _client.storage.from('pet-photos').list(
+          path: user.id,
+          searchOptions: const SearchOptions(limit: 1000),
+        );
+        if (files.isNotEmpty) {
+          await _client.storage.from('pet-photos').remove(
+            files.map((file) => '${user.id}/${file.name}').toList(),
+          );
+        }
+      } catch (_) {
+        // Account deletion must remain available even if an old media object
+        // cannot be removed; the database deletion is still authoritative.
+      }
+
+      await _client.rpc('delete_my_account');
+      await _client.auth.signOut(scope: SignOutScope.local);
+      if (!mounted) return;
+      _message('Tu cuenta fue eliminada correctamente.');
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      if (error.message.contains('admin_account')) {
+        _message('Las cuentas administradoras deben solicitar la baja al soporte.');
+      } else {
+        _message('No se pudo eliminar la cuenta: ${error.message}');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _message('No se pudo eliminar la cuenta. Contactá a petconecta7@gmail.com. ${error}');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    final uri = Uri.parse(
+      'https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/privacy.html',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -601,6 +673,27 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
                 ),
                 );
               }),
+            const SizedBox(height: 26),
+            const Divider(),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _openPrivacyPolicy,
+                icon: const Icon(Icons.privacy_tip_outlined),
+                label: const Text('Política de privacidad'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _saving ? null : _deleteAccount,
+                icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                label: const Text(
+                  'Eliminar mi cuenta y mis datos',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ),
           ],
         ),
       ),
