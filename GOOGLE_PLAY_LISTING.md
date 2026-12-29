@@ -66,8 +66,8 @@ Confirmar estas respuestas contra la compilación final antes de enviar el formu
 ## Material gráfico pendiente
 
 Google Play requiere recursos gráficos de tienda, no solo el icono de Android:
-- Icono de tienda de 512 × 512 px.
-- Gráfico de funciones de 1024 × 500 px.
+- Icono de tienda de 512 × 512 px: preparado en `store_assets/play-store-icon-512.png`.
+- Gráfico de funciones de 1024 × 500 px: pendiente.
 - Capturas reales de teléfonos Android que muestren las funciones principales.
 - Opcionalmente, capturas para tabletas si se decide admitir y promocionar ese formato.
 
