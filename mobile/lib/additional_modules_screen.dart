@@ -424,6 +424,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   String? _mediaMime;
   bool _loading = true;
   bool _saving = false;
+  bool _isAdmin = false;
   @override
   void initState() {
     super.initState();
@@ -439,6 +440,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _load() async {
     try {
       final user = _db.auth.currentUser;
+      final adminRow = user == null
+          ? null
+          : await _db.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
+      final isAdmin = adminRow != null;
       final blockedRows = user == null
           ? <dynamic>[]
           : await _db
@@ -459,6 +464,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             .where((post) =>
                 !blockedIds.contains(post['author_id']?.toString()))
             .toList();
+        _isAdmin = isAdmin;
         _loading = false;
       });
     } catch (error) {
@@ -475,9 +481,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
       final file = result.files.single;
       final bytes = file.bytes;
       if (bytes == null) { _message('No se pudo leer el archivo.'); return; }
-      if (bytes.length > 10 * 1024 * 1024) { _message('El archivo no puede superar los 10 MB.'); return; }
+      if (bytes.length > 2 * 1024 * 1024) { _message('El archivo no puede superar los 2 MB.'); return; }
       final ext = (file.extension ?? '').toLowerCase();
       if (!['jpg', 'jpeg', 'png', 'pdf'].contains(ext)) { _message('Solo se permiten JPG, PNG o PDF.'); return; }
+      if (ext == 'pdf') {
+        final pdfText = String.fromCharCodes(bytes);
+        if (!pdfText.startsWith('%PDF-')) { _message('El archivo no parece ser un PDF válido.'); return; }
+        final pageObjects = RegExp(r'/Type\\s*/Page\\b').allMatches(pdfText).length;
+        final pageTreeCounts = RegExp(r'/Count\\s+(\\d+)').allMatches(pdfText)
+            .map((match) => int.tryParse(match.group(1) ?? '') ?? 0).toList();
+        final declaredPages = pageTreeCounts.isEmpty ? 0 : pageTreeCounts.reduce((a, b) => a > b ? a : b);
+        if (pageObjects > 1 || declaredPages > 1) { _message('El PDF debe tener una sola carilla.'); return; }
+        if (pageObjects != 1 && declaredPages != 1) { _message('No se pudo verificar la cantidad de páginas. Guardá el documento como PDF estándar de una sola carilla e intentá nuevamente.'); return; }
+      }
       setState(() { _mediaBytes = bytes; _mediaName = file.name; _mediaMime = ext == 'pdf' ? 'application/pdf' : (ext == 'png' ? 'image/png' : 'image/jpeg'); });
     } catch (error) { _message('No se pudo seleccionar el archivo: $error'); }
   }
@@ -517,7 +533,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _editPost(Map<String, dynamic> post) async {
     final user = _db.auth.currentUser;
-    if (user == null || post['author_id'] != user.id) {
+    if (user == null || (post['author_id'] != user.id && !_isAdmin)) {
       _message('Solo podés editar tus propias publicaciones.');
       return;
     }
@@ -562,15 +578,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
 
     try {
-      final updated = await _db
-          .from('community_posts')
-          .update({
-            'body': body,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', post['id'])
-          .eq('author_id', user.id)
-          .select('id');
+      final updateData = {
+        'body': body,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      final updated = post['author_id'] == user.id
+          ? await _db.from('community_posts').update(updateData)
+              .eq('id', post['id']).eq('author_id', user.id).select('id')
+          : await _db.from('community_posts').update(updateData)
+              .eq('id', post['id']).select('id');
       if (updated.isEmpty) {
         _message('No se pudo editar la publicación.');
         return;
@@ -641,7 +657,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             const Card(color: _mint, child: Padding(padding: EdgeInsets.all(16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Icons.event_note_outlined, color: _green, size: 28),
               SizedBox(width: 12),
-              Expanded(child: Text('Informate y participá: compartimos información, convocatorias, encuentros, jornadas, campañas y actividades para la comunidad. Podés publicar avisos y adjuntar flyers o documentos en JPG/PNG o PDF.', style: TextStyle(color: _green, height: 1.45))),
+              Expanded(child: Text('Informate y participá: compartimos información, convocatorias, encuentros, jornadas, campañas y actividades para la comunidad. Podés publicar avisos y adjuntar flyers JPG/PNG o PDF de una sola carilla (hasta 2 MB).', style: TextStyle(color: _green, height: 1.45))),
             ]))),
             const SizedBox(height: 12),
             Card(
@@ -657,7 +673,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     const SizedBox(height: 10),
                     TextField(controller: _text, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(hintText: 'Compartí información, una convocatoria, encuentro o actividad...', border: OutlineInputBorder())),
                     const SizedBox(height: 8),
-                    OutlinedButton.icon(onPressed: _saving ? null : _pickCommunityMedia, icon: const Icon(Icons.attach_file), label: const Text('Adjuntar flyer o documento (JPG/PNG/PDF)')),
+                    OutlinedButton.icon(onPressed: _saving ? null : _pickCommunityMedia, icon: const Icon(Icons.attach_file), label: const Text('Adjuntar flyer (JPG/PNG) o PDF de una carilla · máximo 2 MB')),
                     if (_mediaName != null) Row(children: [
                       const Icon(Icons.insert_drive_file_outlined, color: _green),
                       const SizedBox(width: 8),
@@ -698,7 +714,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   ),
                                 ),
                               ),
-                              if (p['author_id'] != _db.auth.currentUser?.id)
+                              if (p['author_id'] != _db.auth.currentUser?.id && !_isAdmin)
                                 contentModerationMenu(
                                   context: context,
                                   client: _db,
@@ -707,7 +723,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   contentLabel: 'esta publicación',
                                   onBlocked: () { _load(); },
                                 ),
-                              if (p['author_id'] == _db.auth.currentUser?.id) ...[
+                              if (p['author_id'] == _db.auth.currentUser?.id || _isAdmin) ...[
                                 IconButton(
                                   tooltip: 'Editar publicación',
                                   onPressed: () => _editPost(p),
@@ -911,6 +927,61 @@ class _AdminScreenState extends State<AdminScreen> {
     } catch (e) {
       if (mounted) setState(() => _working = false);
       _message('No se pudo actualizar el comercio: $e');
+    }
+  }
+
+  Future<void> _editCommunityPost(Map<String, dynamic> item) async {
+    final controller = TextEditingController(text: item['body']?.toString() ?? '');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Editar publicación de Comunidad'),
+        content: TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 7, maxLength: 1000, decoration: const InputDecoration(border: OutlineInputBorder())),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final body = value.trim();
+    if (body.length < 5) { _message('La publicación debe tener al menos 5 caracteres.'); return; }
+    setState(() => _working = true);
+    try {
+      await _db.from('community_posts').update({'body': body, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', item['id']);
+      _message('Publicación editada.');
+      await _openSection('community_posts');
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo editar la publicación: $error');
+    }
+  }
+
+  Future<void> _toggleCommunityPost(Map<String, dynamic> item) async {
+    final currentlyVisible = item['is_visible'] == true;
+    final action = currentlyVisible ? 'bloquear y ocultar' : 'volver a mostrar';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(currentlyVisible ? 'Bloquear publicación' : 'Restaurar publicación'),
+        content: Text(currentlyVisible ? 'La publicación dejará de aparecer en Comunidad. ¿Querés continuar?' : 'La publicación volverá a aparecer en Comunidad. ¿Querés continuar?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(currentlyVisible ? 'Bloquear' : 'Mostrar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _working = true);
+    try {
+      await _db.from('community_posts').update({'is_visible': !currentlyVisible, 'updated_at': DateTime.now().toUtc().toIso8601String()}).eq('id', item['id']);
+      _message(currentlyVisible ? 'Publicación bloqueada y oculta.' : 'Publicación habilitada nuevamente.');
+      await _openSection('community_posts');
+      await _refreshCounts();
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo $action la publicación: $error');
     }
   }
 
@@ -1287,14 +1358,28 @@ class _AdminScreenState extends State<AdminScreen> {
                                   label: const Text('Rechazar'))
                             ]),
                           if (_section == 'community_posts')
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                    onPressed: _working
-                                        ? null
-                                        : () => _removePost(item),
-                                    icon: const Icon(Icons.delete_outline),
-                                    label: const Text('Eliminar'))),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _editCommunityPost(item),
+                                  icon: const Icon(Icons.edit_outlined),
+                                  label: const Text('Editar'),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _toggleCommunityPost(item),
+                                  icon: Icon(item['is_visible'] == true ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                  label: Text(item['is_visible'] == true ? 'Bloquear / ocultar' : 'Habilitar'),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _removePost(item),
+                                  icon: const Icon(Icons.delete_outline),
+                                  label: const Text('Eliminar'),
+                                ),
+                              ],
+                            ),
                           if (_section == 'content_reports' && status == 'pending')
                             Wrap(spacing: 8, children: [
                               TextButton.icon(
