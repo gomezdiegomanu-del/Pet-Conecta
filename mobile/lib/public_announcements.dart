@@ -39,10 +39,14 @@ class _PublicAnnouncementsState extends State<PublicAnnouncements> {
 
   void schedule() {
     timer?.cancel();
-    if (items.length < 2) return;
+    if (items.isEmpty) {
+      timer = Timer(const Duration(seconds: 60), load);
+      return;
+    }
     final seconds = (items[index]['display_seconds'] as num?)?.toInt() ?? 10;
     timer = Timer(Duration(seconds: seconds), () {
-      if (!mounted || items.isEmpty) return;
+      if (!mounted) return;
+      if (items.length < 2) { load(); return; }
       setState(() => index = (index + 1) % items.length);
       record('impression', items[index]);
       schedule();
