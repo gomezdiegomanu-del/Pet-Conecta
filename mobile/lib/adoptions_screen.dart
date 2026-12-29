@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'argentina_locations.dart';
+import 'content_moderation.dart';
 
 const _adoptionForest = Color(0xFF174B3A);
 const _adoptionEmerald = Color(0xFF23845B);
@@ -81,6 +82,15 @@ List<Map<String, dynamic>> get _filteredAdoptions {
     setState(() => _loading = true);
 
     try {
+      final user = _client.auth.currentUser;
+      final blockedRows = user == null
+          ? <dynamic>[]
+          : await _client
+              .from('user_blocks')
+              .select('blocked_id')
+              .eq('blocker_id', user.id);
+      final blockedIds =
+          blockedRows.map((row) => row['blocked_id'].toString()).toSet();
       final result = await _client
           .from('adoptions')
           .select()
@@ -90,7 +100,10 @@ List<Map<String, dynamic>> get _filteredAdoptions {
       if (!mounted) return;
 
       setState(() {
-        _adoptions = List<Map<String, dynamic>>.from(result);
+        _adoptions = List<Map<String, dynamic>>.from(result)
+            .where((item) =>
+                !blockedIds.contains(item['publisher_id']?.toString()))
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -659,6 +672,15 @@ final isOwner = currentUser != null &&
                         ),
                       ),
                     ),
+                    if (!isOwner)
+                      contentModerationMenu(
+                        context: context,
+                        client: _client,
+                        contentType: 'adoptions',
+                        contentId: adoption['id'].toString(),
+                        contentLabel: 'esta publicación de adopción',
+                        onBlocked: () { _loadAdoptions(); },
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
