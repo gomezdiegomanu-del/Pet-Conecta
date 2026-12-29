@@ -756,6 +756,7 @@ class _AdminScreenState extends State<AdminScreen> {
   final _db = Supabase.instance.client;
   bool _loading = true;
   bool _allowed = false;
+  bool _isSuperAdmin = false;
   bool _working = false;
   Map<String, int> _counts = {};
   String? _section;
@@ -793,12 +794,14 @@ class _AdminScreenState extends State<AdminScreen> {
           });
         return;
       }
+      final superAdmin = await _db.rpc('is_super_admin') as bool;
       final raw = await _db.rpc('admin_dashboard_counts');
       final values = Map<String, int>.from((raw as Map)
           .map((k, v) => MapEntry(k.toString(), (v as num).toInt())));
       if (mounted)
         setState(() {
           _counts = values;
+          _isSuperAdmin = superAdmin;
           _allowed = true;
           _loading = false;
         });
@@ -812,7 +815,73 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _addAdmin() async {
+    if (!_isSuperAdmin) return;
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Agregar administrador'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Correo de usuario registrado',
+            hintText: 'usuario@correo.com',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Agregar')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (email == null || email.isEmpty || !mounted) return;
+    setState(() => _working = true);
+    try {
+      await _db.rpc('admin_add_admin_by_email', params: {'p_email': email});
+      _message('Administrador agregado correctamente.');
+      await _openSection('admin_users');
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo agregar: $error');
+    }
+  }
+
+  Future<void> _removeAdmin(Map<String, dynamic> item) async {
+    if (!_isSuperAdmin) return;
+    final email = item['email']?.toString() ?? '';
+    if (email.isEmpty || item['role'] == 'super_admin') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar administrador'),
+        content: Text('¿Querés quitar los permisos de administrador a $email?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Eliminar permisos')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _working = true);
+    try {
+      await _db.rpc('admin_remove_admin_by_email', params: {'p_email': email});
+      _message('Permisos de administrador eliminados.');
+      await _openSection('admin_users');
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo quitar el administrador: $error');
+    }
+  }
+
   Future<void> _openSection(String section) async {
+    if (section == 'admin_users' && !_isSuperAdmin) {
+      _message('Solo el administrador principal puede gestionar administradores.');
+      return;
+    }
     setState(() {
       _section = section;
       _items = [];
@@ -822,6 +891,9 @@ class _AdminScreenState extends State<AdminScreen> {
     try {
       List<dynamic> rows;
       switch (section) {
+        case 'admin_users':
+          rows = await _db.rpc('admin_list_admins') as List<dynamic>;
+          break;
         case 'businesses':
           rows = await _db
               .from('businesses')
@@ -1135,7 +1207,8 @@ class _AdminScreenState extends State<AdminScreen> {
     if (_section == 'content_reports') {
       return 'Denuncia: ${item['content_type'] ?? 'contenido'}';
     }
-    return (item['name'] ??
+    return (item['email'] ??
+            item['name'] ??
             item['title'] ??
             item['pet_name'] ??
             item['body'] ??
@@ -1222,6 +1295,16 @@ class _AdminScreenState extends State<AdminScreen> {
             'Mascotas perdidas',
             'Consultar reportes publicados.',
             () => _openSection('lost_found_reports')),
+        if (_isSuperAdmin) ...[
+          const SizedBox(height: 14),
+          const Text('Administradores', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _green)),
+          const SizedBox(height: 8),
+          _adminAction(
+            Icons.admin_panel_settings_outlined,
+            'Gestionar administradores',
+            'Agregar usuarios registrados o quitarles permisos de administración.',
+            () => _openSection('admin_users')),
+        ],
         const SizedBox(height: 8),
         const Text(
             'Las publicaciones de Adopciones y Mascotas perdidas siguen siendo directas, sin aprobación previa.',
@@ -1254,6 +1337,11 @@ class _AdminScreenState extends State<AdminScreen> {
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
                       color: _green))),
+          if (_section == 'admin_users' && _isSuperAdmin)
+            IconButton(
+              tooltip: 'Agregar administrador',
+              onPressed: _working ? null : _addAdmin,
+              icon: const Icon(Icons.person_add_alt_1_outlined)),
           IconButton(
               onPressed: _working ? null : () => _openSection(_section!),
               icon: const Icon(Icons.refresh))
@@ -1270,7 +1358,9 @@ class _AdminScreenState extends State<AdminScreen> {
           ..._items.map((item) {
             final status = _section == 'community_posts'
                 ? (item['is_visible'] == true ? 'Visible' : 'Bloqueada / oculta')
-                : (item['status']?.toString() ?? item['is_visible']?.toString() ?? 'Publicado');
+                : (_section == 'admin_users'
+                ? (item['role']?.toString() ?? 'Administrador')
+                : (item['status']?.toString() ?? item['is_visible']?.toString() ?? 'Publicado'));
             return Card(
                 color: Colors.white,
                 child: Padding(
@@ -1379,6 +1469,15 @@ class _AdminScreenState extends State<AdminScreen> {
                                   label: const Text('Eliminar'),
                                 ),
                               ],
+                            ),
+                          if (_section == 'admin_users' && item['role'] == 'admin')
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: _working ? null : () => _removeAdmin(item),
+                                icon: const Icon(Icons.person_remove_outlined),
+                                label: const Text('Quitar permisos'),
+                              ),
                             ),
                           if (_section == 'content_reports' && status == 'pending')
                             Wrap(spacing: 8, children: [
