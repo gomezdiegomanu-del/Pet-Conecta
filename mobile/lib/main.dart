@@ -8,6 +8,7 @@ import 'veterinary_services_screen.dart';
 import 'lost_found_screen.dart';
 import 'additional_modules_screen.dart';
 import 'public_announcements.dart';
+import 'notifications_screen.dart';
 
 const forest = Color(0xFF174B3A);
 const emerald = Color(0xFF23845B);
@@ -310,9 +311,10 @@ class _HomeShellState extends State<HomeShell> {
           IconButton(
             tooltip: 'Notificaciones',
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Las notificaciones estarán disponibles próximamente.'),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(),
                 ),
               );
             },
