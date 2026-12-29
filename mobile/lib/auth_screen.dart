@@ -7,6 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 bool supabaseInitialized = false;
 String? supabaseInitializationError;
 
+// Keeps recovery navigation even when the app is opened from a terminated state.
+final ValueNotifier<bool> passwordRecoveryNotifier = ValueNotifier(false);
+
 const authForest = Color(0xFF174B3A);
 const authEmerald = Color(0xFF23845B);
 const authCream = Color(0xFFF8F7F2);
@@ -28,20 +31,35 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    _recoveringPassword = passwordRecoveryNotifier.value;
+    passwordRecoveryNotifier.addListener(_handlePasswordRecoveryChange);
     if (!supabaseInitialized) return;
     _authSubscription =
-        Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-      if (!mounted) return;
-      if (state.event == AuthChangeEvent.passwordRecovery) {
-        setState(() => _recoveringPassword = true);
-      } else if (state.event == AuthChangeEvent.signedOut) {
-        setState(() => _recoveringPassword = false);
-      }
-    });
+        Supabase.instance.client.auth.onAuthStateChange.listen(
+      (state) {
+        if (state.event == AuthChangeEvent.passwordRecovery) {
+          passwordRecoveryNotifier.value = true;
+        } else if (state.event == AuthChangeEvent.signedOut) {
+          passwordRecoveryNotifier.value = false;
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Error en el estado de autenticación: $error');
+      },
+    );
+  }
+
+  void _handlePasswordRecoveryChange() {
+    if (!mounted) return;
+    final recovering = passwordRecoveryNotifier.value;
+    if (_recoveringPassword != recovering) {
+      setState(() => _recoveringPassword = recovering);
+    }
   }
 
   @override
   void dispose() {
+    passwordRecoveryNotifier.removeListener(_handlePasswordRecoveryChange);
     _authSubscription?.cancel();
     super.dispose();
   }
