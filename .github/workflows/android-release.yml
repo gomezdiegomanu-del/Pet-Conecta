@@ -146,14 +146,23 @@ jobs:
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
 
+      - name: Preparar archivos de distribución
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/app-release.apk
+          cp build/app/outputs/bundle/release/app-release.aab dist/app-release.aab
+          test -s dist/app-release.apk
+          test -s dist/app-release.aab
+
       - name: Guardar APK y AAB compilados
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: PET_CONECTA_${{ steps.app-version.outputs.app_version }}
           path: |
-            mobile/build/app/outputs/flutter-apk/app-release.apk
-            mobile/build/app/outputs/bundle/release/app-release.aab
+            mobile/dist/app-release.apk
+            mobile/dist/app-release.aab
           if-no-files-found: error
           retention-days: 30
 
