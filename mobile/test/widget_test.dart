@@ -60,6 +60,7 @@ void main() {
 
     passwordRecoveryNotifier.value = false;
     await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
     supabaseInitialized = false;
   });
 }
