@@ -182,7 +182,7 @@ const sections = <PetSection>[
     subtitle: 'Profesionales cerca tuyo',
     description: 'Servicios especializados para tus mascotas.',
     icon: Icons.pets_rounded,
-    imageUrl: 'assets/images/servicios_veterinarios.png',
+    imageUrl: 'assets/images/veterinaria.jpg',
     features: [
       'Peluquerías',
       'Paseadores',
@@ -218,12 +218,13 @@ const sections = <PetSection>[
     subtitle: 'Tu espacio personal',
     description: 'Administrá tu cuenta y los perfiles de tus mascotas.',
     icon: Icons.person_rounded,
-    imageUrl: 'assets/images/mi_perfil.jpg',
+    imageUrl: 'assets/images/inicio.jpg',
     features: [
       'Mis datos',
       'Mis mascotas',
       'Configuración de cuenta',
     ],
+    showImage: false,
   ),
   PetSection(
     title: 'Comunidad',
@@ -238,8 +239,9 @@ const sections = <PetSection>[
     subtitle: 'Gestión de la plataforma',
     description: 'Herramientas privadas para administrar PET CONECTA.',
     icon: Icons.admin_panel_settings_rounded,
-    imageUrl: 'assets/images/administracion.jpg',
+    imageUrl: 'assets/images/inicio.jpg',
     features: ['Indicadores', 'Moderación', 'Gestión de contenidos'],
+    showImage: false,
   ),
 ];
 
