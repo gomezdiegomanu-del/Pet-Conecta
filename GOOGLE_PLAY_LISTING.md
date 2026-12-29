@@ -9,9 +9,9 @@
 - Archivo para Google Play: `app-release.aab` (firmado con la clave de carga)
 - Archivo para descarga directa: `app-release.apk`
 - Correo de contacto: petconecta7@gmail.com
-- Política de privacidad: https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/privacy.html
-- Solicitud web de eliminación de cuenta: https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/delete-account.html
-- Términos y reglas de la comunidad: https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/terms.html
+- Política de privacidad: https://gomezdiegomanu-del.github.io/Pet-Conecta/privacy.html
+- Solicitud web de eliminación de cuenta: https://gomezdiegomanu-del.github.io/Pet-Conecta/delete-account.html
+- Términos y reglas de la comunidad: https://gomezdiegomanu-del.github.io/Pet-Conecta/terms.html
 
 ## Texto propuesto para la ficha
 
