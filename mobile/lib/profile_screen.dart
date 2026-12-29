@@ -440,6 +440,86 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
     }
   }
 
+  Future<void> _manageBlockedUsers() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await _client
+          .from('user_blocks')
+          .select('blocked_id,created_at')
+          .eq('blocker_id', user.id)
+          .order('created_at', ascending: false);
+      if (!mounted) return;
+      final blockedUsers = List<Map<String, dynamic>>.from(rows);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, refreshDialog) => AlertDialog(
+            title: const Text('Usuarios bloqueados'),
+            content: SizedBox(
+              width: 420,
+              height: 300,
+              child: blockedUsers.isEmpty
+                  ? const Center(
+                      child: Text('Todavía no bloqueaste a ningún usuario.'),
+                    )
+                  : ListView.separated(
+                      itemCount: blockedUsers.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final blockedId =
+                            blockedUsers[index]['blocked_id'].toString();
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            'Usuario bloqueado #${blockedId.substring(0, 8)}',
+                          ),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              try {
+                                await _client
+                                    .from('user_blocks')
+                                    .delete()
+                                    .eq('blocker_id', user.id)
+                                    .eq('blocked_id', blockedId);
+                                refreshDialog(() {
+                                  blockedUsers.removeAt(index);
+                                });
+                              } catch (error) {
+                                if (dialogContext.mounted) {
+                                  ScaffoldMessenger.of(dialogContext)
+                                      .showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'No se pudo desbloquear: $error',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                            child: const Text('Desbloquear'),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cerrar'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        _message('No se pudieron cargar los bloqueos: $error');
+      }
+    }
+  }
+
   Future<void> _openTerms() async {
     final uri = Uri.parse(
       'https://github.com/gomezdiegomanu-del/Pet-Conecta/blob/main/terms.html',
@@ -696,6 +776,14 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
                 onPressed: _openTerms,
                 icon: const Icon(Icons.description_outlined),
                 label: const Text('Términos y normas de la comunidad'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _manageBlockedUsers,
+                icon: const Icon(Icons.block_outlined),
+                label: const Text('Administrar usuarios bloqueados'),
               ),
             ),
             Align(
