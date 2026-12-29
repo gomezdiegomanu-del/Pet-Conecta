@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'business_directory_screen.dart';
 import 'announcements_admin_screen.dart';
 import 'content_moderation.dart';
@@ -664,6 +665,13 @@ class _AdminScreenState extends State<AdminScreen> {
               .order('created_at', ascending: false)
               .limit(100);
           break;
+        case 'association_applications':
+          rows = await _db
+              .from('association_applications')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
         case 'community_posts':
           rows = await _db
               .from('community_posts')
@@ -703,6 +711,42 @@ class _AdminScreenState extends State<AdminScreen> {
           _loadError = e.toString();
           _working = false;
         });
+    }
+  }
+
+  Future<void> _associationStatus(Map<String, dynamic> item, String status) async {
+    final id = item['id']?.toString();
+    if (id == null) return;
+    setState(() => _working = true);
+    try {
+      await _db.from('association_applications').update({'status': status}).eq('id', id);
+      _message(switch (status) {
+        'approved' => 'Adhesión aprobada. Revisá el alta comercial y la activación de campaña.',
+        'rejected' => 'Solicitud rechazada.',
+        _ => 'Solicitud marcada para solicitar más información.',
+      });
+      await _openSection('association_applications');
+      await _refreshCounts();
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo actualizar la solicitud: $e');
+    }
+  }
+
+  Future<void> _openAssociationReceipt(Map<String, dynamic> item) async {
+    final path = item['receipt_path']?.toString();
+    if (path == null || path.isEmpty) {
+      _message('Esta solicitud no tiene comprobante adjunto.');
+      return;
+    }
+    try {
+      final signed = await _db.storage.from('association-receipts').createSignedUrl(path, 60);
+      final uri = Uri.tryParse(signed);
+      if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        _message('No se pudo abrir el comprobante.');
+      }
+    } catch (e) {
+      _message('No se pudo acceder al comprobante: $e');
     }
   }
 
@@ -855,6 +899,7 @@ class _AdminScreenState extends State<AdminScreen> {
   String _label(String key) {
     const labels = {
       'businesses': 'Veterinarias, PET SHOP y servicios',
+      'association_applications': 'Solicitudes de adhesión y pagos',
       'community_posts': 'Publicaciones de Comunidad',
       'adoptions': 'Publicaciones de Adopciones',
       'lost_found_reports': 'Mascotas perdidas y encontradas',
@@ -865,6 +910,9 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   String _itemTitle(Map<String, dynamic> item) {
+    if (_section == 'association_applications') {
+      return (item['business_name'] ?? 'Solicitud de adhesión').toString();
+    }
     if (_section == 'content_reports') {
       return 'Denuncia: ${item['content_type'] ?? 'contenido'}';
     }
@@ -925,6 +973,11 @@ class _AdminScreenState extends State<AdminScreen> {
             'Anuncios y campañas',
             'Crear, editar, activar, pausar y renovar anuncios locales y nacionales.',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
+        _adminAction(
+            Icons.assignment_turned_in_outlined,
+            'Adhesiones y comprobantes',
+            'Revisar veterinarias, PET SHOP y anunciantes locales o nacionales; consultar datos de facturación, comprobantes y aprobar, rechazar o pedir información.',
+            () => _openSection('association_applications')),
         _adminAction(
             Icons.storefront_outlined,
             'Comercios',
@@ -1021,6 +1074,27 @@ class _AdminScreenState extends State<AdminScreen> {
                                         .toString(),
                                     maxLines: 4,
                                     overflow: TextOverflow.ellipsis)),
+                          if (_section == 'association_applications') ...[
+                            const SizedBox(height: 8),
+                            Text('Tipo: ${item['category'] ?? '—'} · Alcance: ${item['scope'] ?? '—'}'),
+                            Text('Plan: ${item['plan_code'] ?? '—'}'),
+                            Text('Contacto: ${item['contact_name'] ?? '—'}'),
+                            Text('Teléfono: ${item['phone'] ?? '—'}'),
+                            Text('Correo: ${item['contact_email'] ?? '—'}'),
+                            Text('Correo de factura: ${item['invoice_email'] ?? '—'}'),
+                            Text('CUIT: ${item['tax_id'] ?? '—'} · ${item['tax_condition'] ?? '—'}'),
+                            Text('Domicilio: ${item['billing_address'] ?? '—'}, ${item['locality'] ?? ''}, ${item['province'] ?? ''}'),
+                            if ((item['notes'] ?? '').toString().isNotEmpty)
+                              Text('Observaciones: ${item['notes']}'),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _working ? null : () => _openAssociationReceipt(item),
+                                icon: const Icon(Icons.receipt_long_outlined),
+                                label: const Text('Ver comprobante de pago'),
+                              ),
+                            ),
+                          ],
                           if (_section == 'content_reports') ...[
                             const SizedBox(height: 5),
                             Text('Contenido: ${item['content_id']}',
@@ -1031,6 +1105,24 @@ class _AdminScreenState extends State<AdminScreen> {
                           Text('Estado: $status',
                               style:
                                   const TextStyle(color: _muted, fontSize: 12)),
+                          if (_section == 'association_applications' && status == 'pending_review')
+                            Wrap(spacing: 6, runSpacing: 4, children: [
+                              TextButton.icon(
+                                onPressed: _working ? null : () => _associationStatus(item, 'approved'),
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Aprobar'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _working ? null : () => _associationStatus(item, 'needs_info'),
+                                icon: const Icon(Icons.help_outline),
+                                label: const Text('Pedir información'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _working ? null : () => _associationStatus(item, 'rejected'),
+                                icon: const Icon(Icons.cancel_outlined),
+                                label: const Text('Rechazar'),
+                              ),
+                            ]),
                           if (_section == 'businesses' && status == 'pending')
                             Wrap(spacing: 8, children: [
                               TextButton.icon(
