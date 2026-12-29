@@ -8,6 +8,12 @@ String? supabaseInitializationError;
 // Keeps recovery navigation even when the app is opened from a terminated state.
 final ValueNotifier<bool> passwordRecoveryNotifier = ValueNotifier(false);
 
+bool isPasswordRecoveryDeepLink(Uri? uri) {
+  return uri != null &&
+      uri.scheme == 'petconecta' &&
+      (uri.host == 'reset-password' || uri.host == 'reset-pass');
+}
+
 const authForest = Color(0xFF174B3A);
 const authEmerald = Color(0xFF23845B);
 const authCream = Color(0xFFF8F7F2);
