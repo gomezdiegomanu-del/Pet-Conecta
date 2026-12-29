@@ -12,11 +12,10 @@ create table if not exists public.pet_match_likes (
   unique(sender_id, pet_id)
 );
 create index if not exists pet_match_likes_pet_idx on public.pet_match_likes(pet_id);
--- Los usuarios autenticados pueden descubrir fichas de mascotas para PET MATCH.
+-- No abrir la tabla completa de mascotas: PET MATCH debe consultar la
+-- proyección pública limitada (pet_match_public), nunca todas las columnas.
 grant select on public.pets to authenticated;
 drop policy if exists "authenticated users browse pets for match" on public.pets;
-create policy "authenticated users browse pets for match" on public.pets
-  for select to authenticated using (true);
 alter table public.pet_match_likes enable row level security;
 grant select, insert on public.pet_match_likes to authenticated;
 drop policy if exists "users read own match likes" on public.pet_match_likes;
@@ -53,46 +52,76 @@ drop policy if exists "authors delete own community posts" on public.community_p
 create policy "authors delete own community posts" on public.community_posts
   for delete to authenticated using (author_id = auth.uid());
 
--- Tabla de autorización. No se habilita el alta desde la app: el administrador
--- inicial se agrega manualmente desde SQL Editor usando su UUID de auth.users.
-create table if not exists public.platform_admins (
+-- Autorización administrativa. El alta de administradores se realiza
+-- manualmente por SQL usando el UUID de auth.users.
+create schema if not exists private;
+
+create table if not exists public.admin_users (
   user_id uuid primary key references public.profiles(id) on delete cascade,
   created_at timestamptz not null default now()
 );
-alter table public.platform_admins enable row level security;
-grant select on public.platform_admins to authenticated;
-drop policy if exists "admins can see own authorization" on public.platform_admins;
-create policy "admins can see own authorization" on public.platform_admins
-  for select to authenticated using (user_id = auth.uid());
+alter table public.admin_users enable row level security;
+revoke all on public.admin_users from anon, authenticated;
+grant select on public.admin_users to authenticated;
 
--- Lectura administrativa adicional; la app no recibe permisos de escritura
--- sobre perfiles, mascotas o publicaciones de adopción.
+create or replace function private.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from public.admin_users a
+    where a.user_id = (select auth.uid())
+  );
+$function$;
+revoke all on function private.is_admin() from public;
+grant usage on schema private to authenticated;
+grant execute on function private.is_admin() to authenticated;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select private.is_admin();
+$function$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated;
+
+drop policy if exists "admin list admins" on public.admin_users;
+create policy "admin list admins" on public.admin_users
+  for select to authenticated using ((select public.is_admin()));
+
+-- Lectura administrativa adicional; no se otorgan permisos de escritura
+-- sobre perfiles, mascotas o publicaciones a través de estas políticas.
 drop policy if exists "platform admins read profiles" on public.profiles;
-create policy "platform admins read profiles" on public.profiles
-  for select to authenticated using (exists (
-    select 1 from public.platform_admins a where a.user_id = auth.uid()
-  ));
-drop policy if exists "platform admins read pets" on public.pets;
-create policy "platform admins read pets" on public.pets
-  for select to authenticated using (exists (
-    select 1 from public.platform_admins a where a.user_id = auth.uid()
-  ));
-drop policy if exists "platform admins read adoptions" on public.adoptions;
-create policy "platform admins read adoptions" on public.adoptions
-  for select to authenticated using (exists (
-    select 1 from public.platform_admins a where a.user_id = auth.uid()
-  ));
-drop policy if exists "platform admins read lost found" on public.lost_found_reports;
-create policy "platform admins read lost found" on public.lost_found_reports
-  for select to authenticated using (exists (
-    select 1 from public.platform_admins a where a.user_id = auth.uid()
-  ));
-drop policy if exists "platform admins read community posts" on public.community_posts;
-create policy "platform admins read community posts" on public.community_posts
-  for select to authenticated using (exists (
-    select 1 from public.platform_admins a where a.user_id = auth.uid()
-  ));
+drop policy if exists "admin users read profiles" on public.profiles;
+create policy "admin users read profiles" on public.profiles
+  for select to authenticated using ((select public.is_admin()));
 
+drop policy if exists "platform admins read pets" on public.pets;
+drop policy if exists "admin users read pets" on public.pets;
+create policy "admin users read pets" on public.pets
+  for select to authenticated using ((select public.is_admin()));
+
+drop policy if exists "platform admins read adoptions" on public.adoptions;
+drop policy if exists "admin users read adoptions" on public.adoptions;
+create policy "admin users read adoptions" on public.adoptions
+  for select to authenticated using ((select public.is_admin()));
+
+drop policy if exists "platform admins read lost found" on public.lost_found_reports;
+drop policy if exists "admin users read lost found" on public.lost_found_reports;
+create policy "admin users read lost found" on public.lost_found_reports
+  for select to authenticated using ((select public.is_admin()));
+
+drop policy if exists "platform admins read community posts" on public.community_posts;
+drop policy if exists "admin users read community posts" on public.community_posts;
+create policy "admin users read community posts" on public.community_posts
+  for select to authenticated using ((select public.is_admin()));
 commit;
 
 -- Para habilitar el panel, ejecutar por separado reemplazando el UUID:
