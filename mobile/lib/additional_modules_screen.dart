@@ -753,6 +753,71 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _removeReportedContent(
+      Map<String, dynamic> report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Retirar contenido denunciado'),
+        content: const Text(
+          'Esta acción retira la publicación denunciada o suspende el comercio. '
+          '¿Confirmás que incumple las normas de PET CONECTA?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final id = report['content_id']?.toString();
+    final type = report['content_type']?.toString();
+    if (id == null || type == null) return;
+    setState(() => _working = true);
+    try {
+      switch (type) {
+        case 'community_posts':
+          await _db.from('community_posts').delete().eq('id', id);
+          break;
+        case 'adoptions':
+          await _db.from('adoptions').delete().eq('id', id);
+          break;
+        case 'lost_found_reports':
+          await _db.from('lost_found_reports').delete().eq('id', id);
+          break;
+        case 'pets':
+          await _db.from('pets').delete().eq('id', id);
+          break;
+        case 'businesses':
+          await _db
+              .from('businesses')
+              .update({'status': 'suspended'})
+              .eq('id', id);
+          break;
+        default:
+          throw Exception('Tipo de contenido no compatible.');
+      }
+      await _db
+          .from('content_reports')
+          .update({'status': 'resolved'})
+          .eq('id', report['id']);
+      _message('Contenido retirado y denuncia resuelta.');
+      await _openSection('content_reports');
+      await _refreshCounts();
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo retirar el contenido: $error');
+    }
+  }
+
   Future<void> _reportStatus(
       Map<String, dynamic> report, String status) async {
     final id = report['id'];
@@ -1005,6 +1070,17 @@ class _AdminScreenState extends State<AdminScreen> {
                                     : () => _reportStatus(item, 'dismissed'),
                                 icon: const Icon(Icons.close_outlined),
                                 label: const Text('Descartar'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _working
+                                    ? null
+                                    : () => _removeReportedContent(item),
+                                icon: const Icon(Icons.delete_forever_outlined),
+                                label: Text(
+                                  item['content_type'] == 'businesses'
+                                      ? 'Suspender comercio'
+                                      : 'Retirar contenido',
+                                ),
                               ),
                             ]),
                         ])));
