@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,27 +24,12 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   bool _recoveringPassword = false;
-  StreamSubscription<AuthState>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
     _recoveringPassword = passwordRecoveryNotifier.value;
     passwordRecoveryNotifier.addListener(_handlePasswordRecoveryChange);
-    if (!supabaseInitialized) return;
-    _authSubscription =
-        Supabase.instance.client.auth.onAuthStateChange.listen(
-      (state) {
-        if (state.event == AuthChangeEvent.passwordRecovery) {
-          passwordRecoveryNotifier.value = true;
-        } else if (state.event == AuthChangeEvent.signedOut) {
-          passwordRecoveryNotifier.value = false;
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        debugPrint('Error en el estado de autenticación: $error');
-      },
-    );
   }
 
   void _handlePasswordRecoveryChange() {
@@ -60,7 +43,6 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void dispose() {
     passwordRecoveryNotifier.removeListener(_handlePasswordRecoveryChange);
-    _authSubscription?.cancel();
     super.dispose();
   }
 
@@ -495,10 +477,30 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await Supabase.instance.client.auth.updateUser(
+      final auth = Supabase.instance.client.auth;
+      if (auth.currentSession == null) {
+        passwordRecoveryNotifier.value = false;
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('El enlace venció o ya fue utilizado. Solicitá uno nuevo desde ¿Olvidaste tu contraseña?'),
+          ),
+        );
+        return;
+      }
+
+      await auth.updateUser(
         UserAttributes(password: _passwordController.text),
       );
-      await Supabase.instance.client.auth.signOut();
+
+      // The password has already been changed. A sign-out failure must not
+      // misreport the successful password update to the user.
+      try {
+        await auth.signOut();
+      } catch (error) {
+        debugPrint('La contraseña se actualizó; no se pudo cerrar la sesión: $error');
+      }
+      passwordRecoveryNotifier.value = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Contraseña actualizada. Ya podés iniciar sesión.')),
