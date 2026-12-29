@@ -280,19 +280,6 @@ const sections = <PetSection>[
     features: ['Indicadores', 'Moderación', 'Gestión de contenidos'],
     showImage: false,
   ),
-  PetSection(
-    title: 'Anunciantes',
-    subtitle: 'Tu marca en PET CONECTA',
-    description: 'Promocioná tus productos y servicios con alcance local o nacional.',
-    icon: Icons.campaign_rounded,
-    imageUrl: 'assets/images/comunidad.jpg',
-    features: [
-      'Publicidad local y nacional',
-      'Campañas para llegar a familias con mascotas',
-      'Consultá planes y solicitá tu adhesión',
-    ],
-    showImage: false,
-  ),
 ];
 
 class HomeShell extends StatefulWidget {
@@ -398,9 +385,7 @@ class _HomeShellState extends State<HomeShell> {
                                           ? const CommunityScreen()
                                           : selected == 9
                                               ? const AdminScreen()
-                                              : selected == 10
-                                                  ? const AdvertisersScreen()
-                                                  : buildModule(section),
+                                              : buildModule(section),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         indicatorColor: mint,
