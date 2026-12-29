@@ -12,8 +12,8 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.pet_conecta"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.petconecta.app"
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -22,9 +22,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.pet_conecta"
+        applicationId = "com.petconecta.app"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
