@@ -40,10 +40,8 @@ Future<void> main() async {
   // Supabase may emit passwordRecovery before AuthGate subscribes on cold start.
   final appLinks = AppLinks();
   try {
-    final initialLink = await appLinks.getInitialLink();
-    if (_isPasswordRecoveryLink(initialLink)) {
-      passwordRecoveryNotifier.value = true;
-    }
+    // Subscribe before Supabase so this app can remember the recovery route.
+    // Supabase reads and exchanges the initial URI itself during initialization.
     appLinkSubscription = appLinks.uriLinkStream.listen(
       (uri) {
         if (_isPasswordRecoveryLink(uri)) {
