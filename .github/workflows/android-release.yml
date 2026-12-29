@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          OUTPUT="$(flutter analyze lib/main.dart lib/auth_screen.dart lib/profile_screen.dart lib/adoptions_screen.dart lib/lost_found_screen.dart lib/business_directory_screen.dart lib/additional_modules_screen.dart lib/announcements_admin_screen.dart lib/public_announcements.dart lib/content_moderation.dart lib/notifications_screen.dart 2>&1)"
+          OUTPUT="$(flutter analyze lib 2>&1)"
           RESULT=$?
           set -e
           printf '%s\n' "$OUTPUT"
