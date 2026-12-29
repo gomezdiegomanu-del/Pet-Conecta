@@ -33,7 +33,7 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <div class="tabs" role="tablist" aria-label="Tipo de adherente"><button class="tab active" data-category="veterinaria">Veterinarias</button><button class="tab" data-category="pet_shop">PET SHOP</button><button class="tab" data-category="anunciante_local">Anunciante local</button><button class="tab" data-category="anunciante_nacional">Anunciante nacional</button></div>
 <div class="plan-grid" id="planGrid" aria-live="polite"></div>
 <p class="hint">Los importes y condiciones comerciales definitivos se confirman antes del pago. Los planes y beneficios que se muestran son una propuesta de adhesión y no activan servicios automáticamente.</p></div></section>
-<section><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Datos para realizar el pago</h2><p>La transferencia se realiza una vez confirmados el plan y el importe correspondiente.</p></div><div class="transfer"><div><h3>Transferencia bancaria</h3><p>Te compartiremos los datos oficiales de la cuenta de PET CONECTA junto con la confirmación de tu plan. No transfieras a cuentas de terceros ni antes de recibir esa confirmación.</p></div><div class="transfer-note"><strong>Datos bancarios pendientes de incorporación</strong><br>CBU · Alias · Titular · CUIT</div></div></div></section>
+<section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Datos para realizar el pago</h2><p>La transferencia se realiza una vez confirmados el plan y el importe correspondiente.</p></div><div class="transfer"><div><h3>Transferencia bancaria</h3><p>Te compartiremos los datos oficiales de la cuenta de PET CONECTA junto con la confirmación de tu plan. No transfieras a cuentas de terceros ni antes de recibir esa confirmación.</p></div><div class="transfer-note"><strong>Datos bancarios pendientes de incorporación</strong><br>CBU · Alias · Titular · CUIT</div></div></div></section>
 <section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>La información se utilizará para gestionar tu solicitud y preparar la facturación.</p></div><div class="form-wrap">
 <div class="selected-summary" id="selectedSummary">Seleccioná primero tu tipo de adherente y el plan.</div>
 <form id="associationForm">
@@ -86,6 +86,19 @@ const grid = document.getElementById("planGrid");
 const summary = document.getElementById("selectedSummary");
 function renderPlans(){
   grid.innerHTML = "";
+  const isAdvertiser = selectedCategory === "anunciante_local" || selectedCategory === "anunciante_nacional";
+  document.getElementById("solicitud").hidden = isAdvertiser;
+  document.getElementById("transferSection").hidden = isAdvertiser;
+  if (isAdvertiser) {
+    selectedPlan = null;
+    const card = document.createElement("article");
+    card.className = "plan";
+    card.style.gridColumn = "1 / -1";
+    card.innerHTML = '<span class="scope">Anunciantes · '+(selectedCategory === "anunciante_local" ? "Alcance local" : "Alcance nacional")+'</span><h3>Coordiná tu publicidad con PET CONECTA</h3><p>El alta de anunciantes y la creación de campañas las realiza exclusivamente el administrador de PET CONECTA.</p><ul><li>No tenés que ingresar importes ni cargar comprobantes.</li><li>El administrador te informa las opciones, el alcance y las condiciones.</li><li>Una vez acordada la propuesta, el administrador registra y activa tu anuncio.</li></ul><a class="btn green" href="mailto:petconecta7@gmail.com?subject=Consulta%20para%20anunciar%20en%20PET%20CONECTA">Contactar al administrador</a>';
+    grid.appendChild(card);
+    summary.textContent = "Para anunciarte, comunicate directamente con el administrador. El alta no se realiza desde esta página.";
+    return;
+  }
   plans[selectedCategory].forEach(plan=>{
     const card=document.createElement("article");
     card.className="plan"+(selectedPlan?.code===plan.code?" selected":"");
@@ -108,7 +121,9 @@ function renderPlans(){
 }
 document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>{
   selectedCategory=tab.dataset.category;selectedPlan=null;renderPlans();
-  summary.textContent="Seleccioná el plan que querés contratar.";
+  if (selectedCategory === "veterinaria" || selectedCategory === "pet_shop") {
+    summary.textContent="Seleccioná el plan que querés contratar.";
+  }
 }));
 renderPlans();
 document.getElementById("associationForm").addEventListener("submit",async(event)=>{
