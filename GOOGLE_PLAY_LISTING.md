@@ -39,6 +39,19 @@ La aplicación no reemplaza la consulta veterinaria profesional ni los servicios
 
 Sumate a PET CONECTA. Un mundo para ellos.
 
+## Resumen preliminar para Seguridad de los datos
+
+Confirmar estas respuestas contra la compilación final antes de enviar el formulario:
+
+- **Información personal:** correo electrónico y contraseña de acceso (gestionados por Supabase Auth), nombre, teléfono y ciudad/provincia cuando el usuario los proporciona.
+- **Fotos y videos:** fotografías de mascotas y medios que el usuario adjunta a publicaciones o avisos.
+- **Contenido generado por usuarios:** publicaciones de Comunidad, adopciones, avisos de mascotas perdidas/encontradas, fichas de mascotas y comercios.
+- **Actividad en la aplicación:** impresiones y clics de campañas comerciales, con un identificador aleatorio de sesión; también denuncias y bloqueos que el usuario inicia.
+- **Ubicación precisa del dispositivo:** la configuración Android actual no declara permisos de ubicación; se usan datos de ciudad/provincia escritos por el usuario y ubicaciones de establecimientos cuando se cargan.
+- **Proveedores:** Supabase procesa autenticación, base de datos y almacenamiento; el proveedor de correo envía mensajes transaccionales. WhatsApp y otros sitios solo se abren si el usuario toca sus enlaces.
+- **Publicidad:** la aplicación muestra anuncios de comercios gestionados por PET CONECTA y registra métricas internas; no se identificó un SDK de red publicitaria de terceros en las dependencias Flutter actuales.
+- **Eliminación:** la cuenta puede eliminarse desde el perfil y existe una página web pública para iniciar la solicitud.
+
 ## Declaraciones que deben completarse en Play Console
 
 - Contiene anuncios: **Sí** (la app muestra campañas y anuncios comerciales dentro de la aplicación).
