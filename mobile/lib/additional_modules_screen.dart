@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'business_directory_screen.dart';
+import 'announcements_admin_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _mint = Color(0xFFE5F0E9);
@@ -779,6 +780,11 @@ class _AdminScreenState extends State<AdminScreen> {
             style: TextStyle(
                 fontSize: 18, fontWeight: FontWeight.bold, color: _green)),
         const SizedBox(height: 8),
+        _adminAction(
+            Icons.campaign_outlined,
+            'Anuncios y campañas',
+            'Crear, editar, activar, pausar y renovar anuncios locales y nacionales.',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
         _adminAction(
             Icons.storefront_outlined,
             'Comercios',
