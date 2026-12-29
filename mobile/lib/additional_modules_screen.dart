@@ -1205,7 +1205,7 @@ class _AdminScreenState extends State<AdminScreen> {
         _adminAction(
             Icons.forum_outlined,
             'Comunidad',
-            'Revisar y eliminar publicaciones inapropiadas.',
+            'Editar, bloquear u ocultar, reactivar y eliminar publicaciones de cualquier usuario.',
             () => _openSection('community_posts')),
         _adminAction(
             Icons.flag_outlined,
@@ -1268,9 +1268,9 @@ class _AdminScreenState extends State<AdminScreen> {
           const _Empty(text: 'No hay registros para mostrar.')
         else
           ..._items.map((item) {
-            final status = item['status']?.toString() ??
-                item['is_visible']?.toString() ??
-                'Publicado';
+            final status = _section == 'community_posts'
+                ? (item['is_visible'] == true ? 'Visible' : 'Bloqueada / oculta')
+                : (item['status']?.toString() ?? item['is_visible']?.toString() ?? 'Publicado');
             return Card(
                 color: Colors.white,
                 child: Padding(
