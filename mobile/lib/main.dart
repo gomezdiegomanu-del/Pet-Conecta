@@ -25,35 +25,24 @@ ImageProvider<Object> _sectionImage(String path) {
   return NetworkImage(path);
 }
 
-StreamSubscription<Uri>? appLinkSubscription;
+Uri? _initialAppLink;
+StreamSubscription<AuthState>? _authStateSubscription;
 
 bool _isPasswordRecoveryLink(Uri? uri) {
   return uri != null &&
       uri.scheme == 'petconecta' &&
-      uri.host == 'reset-password';
+      (uri.host == 'reset-password' || uri.host == 'reset-pass');
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Capture the launch link before Supabase.initialize handles the callback.
-  // Supabase may emit passwordRecovery before AuthGate subscribes on cold start.
-  final appLinks = AppLinks();
+  // Read, but do not consume, the cold-start URI. Supabase still processes
+  // the callback and exchanges its code for a session during initialization.
   try {
-    // Subscribe before Supabase so this app can remember the recovery route.
-    // Supabase reads and exchanges the initial URI itself during initialization.
-    appLinkSubscription = appLinks.uriLinkStream.listen(
-      (uri) {
-        if (_isPasswordRecoveryLink(uri)) {
-          passwordRecoveryNotifier.value = true;
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        debugPrint('Error al recibir enlace de autenticación: $error');
-      },
-    );
+    _initialAppLink = await AppLinks().getInitialLink();
   } catch (error) {
-    debugPrint('No se pudo inicializar la recepción de enlaces: $error');
+    debugPrint('No se pudo leer el enlace inicial: $error');
   }
 
   const url = String.fromEnvironment('SUPABASE_URL');
@@ -71,6 +60,29 @@ Future<void> main() async {
       );
       supabaseInitialized = true;
       supabaseInitializationError = null;
+
+      final auth = Supabase.instance.client.auth;
+      // Subscribe before runApp so a recovery event is never lost while
+      // AuthGate is still being created.
+      _authStateSubscription = auth.onAuthStateChange.listen(
+        (state) {
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            passwordRecoveryNotifier.value = true;
+          } else if (state.event == AuthChangeEvent.signedOut) {
+            passwordRecoveryNotifier.value = false;
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('Error en el estado global de autenticación: $error');
+        },
+      );
+
+      // On a cold start, route to the password form only if Supabase has
+      // successfully established the recovery session from the callback.
+      if (_isPasswordRecoveryLink(_initialAppLink) &&
+          auth.currentSession != null) {
+        passwordRecoveryNotifier.value = true;
+      }
     }
   } catch (error) {
     supabaseInitialized = false;
