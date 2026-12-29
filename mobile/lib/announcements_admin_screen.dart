@@ -118,9 +118,9 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(initialValue: type, decoration: const InputDecoration(labelText: 'Alcance'), items: const [DropdownMenuItem(value: 'local', child: Text('Local')), DropdownMenuItem(value: 'national', child: Text('Nacional'))], onChanged: (v) => refresh(() => type = v ?? 'local')),
           const SizedBox(height: 8),
-          TextFormField(controller: title, decoration: const InputDecoration(labelText: 'Título'), validator: (v) => v == null || v.trim().isEmpty ? 'Campo obligatorio' : null),
+          TextFormField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Título'), validator: (v) => v == null || v.trim().length < 3 || v.trim().length > 80 ? 'Ingresá entre 3 y 80 caracteres.' : null),
           const SizedBox(height: 8),
-          TextFormField(controller: body, maxLines: 3, decoration: const InputDecoration(labelText: 'Descripción')),
+          TextFormField(controller: body, maxLines: 3, maxLength: 300, decoration: const InputDecoration(labelText: 'Descripción')),
           if (type == 'local') ...[
             const SizedBox(height: 8),
             TextFormField(controller: city, decoration: const InputDecoration(labelText: 'Localidad')),
@@ -130,7 +130,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           const SizedBox(height: 8),
           TextFormField(controller: whatsapp, decoration: const InputDecoration(labelText: 'WhatsApp de contacto'), keyboardType: TextInputType.phone),
           const SizedBox(height: 8),
-          TextFormField(controller: link, decoration: const InputDecoration(labelText: 'Enlace web'), keyboardType: TextInputType.url),
+          TextFormField(controller: link, decoration: const InputDecoration(labelText: 'Enlace web (https://)'), keyboardType: TextInputType.url, validator: (v) => (v == null || v.trim().isEmpty || v.trim().startsWith('https://')) ? null : 'El enlace debe comenzar con https://'),
           Wrap(spacing: 8, children: [
             OutlinedButton.icon(
               onPressed: uploading ? null : () async {
@@ -162,6 +162,136 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           ]),
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(initialValue: displaySeconds, decoration: const InputDecoration(labelText: 'Segundos por aparición'), items: [for (int seconds = 10; seconds <= 120; seconds += 10) DropdownMenuItem(value: seconds, child: Text('${seconds} segundos'))], onChanged: (v) => refresh(() => displaySeconds = v ?? 10)),
+          const SizedBox(height: 8),
+          Text(_rate == null ? 'Costo por aparición: configurá la tarifa para calcularlo.' : 'Costo estimado por aparición:  items: const [DropdownMenuItem(value: 'draft', child: Text('Borrador')), DropdownMenuItem(value: 'active', child: Text('Activo')), DropdownMenuItem(value: 'paused', child: Text('Pausado')), DropdownMenuItem(value: 'blocked', child: Text('Bloqueado'))], onChanged: (v) => refresh(() => status = v ?? 'draft')),
+        ])))),
+        actions: [
+          TextButton(onPressed: uploading ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: uploading ? null : () {
+            if (!key.currentState!.validate()) return;
+            Navigator.pop(ctx, {'title': title.text.trim(), 'body': body.text.trim(), 'advertiser_name': advertiser.text.trim(), 'advertiser_type': type, 'city': city.text.trim(), 'province': province.text.trim(), 'whatsapp': whatsapp.text.trim(), 'link_url': link.text.trim(), 'image_url': image, 'media_type': mediaType, 'duration_value': int.parse(duration.text), 'duration_unit': unit, 'display_seconds': displaySeconds, 'status': status});
+          }, child: const Text('Guardar')),
+        ],
+      )),
+    );
+
+    for (final c in [title, body, advertiser, city, province, whatsapp, link, duration]) { c.dispose(); }
+    if (data == null) return;
+    setState(() => busy = true);
+    try {
+      final now = DateTime.now().toUtc();
+      data['starts_at'] = now.toIso8601String();
+      data['expires_at'] = _expires(now, data['duration_value'] as int, data['duration_unit'] as String).toIso8601String();
+      data['active'] = data['status'] == 'active';
+      if (ad == null) { await db.from('app_announcements').insert(data); }
+      else { await db.from('app_announcements').update(data).eq('id', ad['id']); }
+      message('Anuncio guardado.');
+      await _load();
+    } catch (e) { message('No se pudo guardar: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> _status(Map<String, dynamic> ad, String status) async {
+    if (status == 'active' && (_rate == null || _rate! <= 0)) { message('Configurá primero la tarifa por cada 10 segundos.'); return; }
+    setState(() => busy = true);
+    try {
+      final patch = <String, dynamic>{'status': status, 'active': status == 'active'};
+      if (status == 'active') {
+        final now = DateTime.now().toUtc();
+        final amount = (ad['duration_value'] as num?)?.toInt() ?? 7;
+        final unit = ad['duration_unit']?.toString() ?? 'days';
+        patch['starts_at'] = now.toIso8601String();
+        patch['expires_at'] = _expires(now, amount, unit).toIso8601String();
+      }
+      await db.from('app_announcements').update(patch).eq('id', ad['id']);
+      await _load();
+    } catch (e) { message('No se pudo cambiar el estado: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> _delete(Map<String, dynamic> ad) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Eliminar anuncio'),
+      content: const Text('Esta acción no se puede deshacer.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar'))],
+    ));
+    if (ok != true) return;
+    setState(() => busy = true);
+    try { await db.from('app_announcements').delete().eq('id', ad['id']); await _load(); message('Anuncio eliminado.'); }
+    catch (e) { message('No se pudo eliminar: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  String _state(Map<String, dynamic> ad) {
+    final expiry = DateTime.tryParse(ad['expires_at']?.toString() ?? '');
+    if (expiry != null && expiry.isBefore(DateTime.now())) return 'expired';
+    return ad['status']?.toString() ?? ((ad['active'] == true) ? 'active' : 'paused');
+  }
+  String _stateLabel(String s) => switch (s) {'active' => 'Activo', 'paused' => 'Pausado', 'blocked' => 'Bloqueado', 'draft' => 'Borrador', 'expired' => 'Vencido', _ => s};
+  String _date(dynamic v) { final d = DateTime.tryParse(v?.toString() ?? '')?.toLocal(); return d == null ? '—' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}'; }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF8F7F2),
+    appBar: AppBar(title: const Text('Administración de anuncios'), backgroundColor: const Color(0xFFF8F7F2), foregroundColor: const Color(0xFF174B3A), actions: [IconButton(onPressed: busy ? null : _load, icon: const Icon(Icons.refresh))]),
+    floatingActionButton: FloatingActionButton.extended(onPressed: busy ? null : () => _edit(), backgroundColor: const Color(0xFF174B3A), foregroundColor: Colors.white, icon: const Icon(Icons.add), label: const Text('Nuevo anuncio')),
+    body: loading ? const Center(child: CircularProgressIndicator()) : error != null
+      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Reintentar'))])))
+      : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
+        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Tarifa comercial', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
+          const SizedBox(height: 5),
+          const Text('Precio en pesos por cada bloque de 10 segundos. El importe lo definís vos.'),
+          const SizedBox(height: 10),
+          TextField(controller: _rateController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ARS por cada 10 segundos', prefixText: '\$ ', border: OutlineInputBorder())),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : _saveRate, child: const Text('Guardar tarifa'))),
+          Text(_rate == null ? 'Sin tarifa: no se pueden activar anuncios.' : 'Tarifa configurada: \$' + _rate.toString() + ' ARS / 10 segundos', style: const TextStyle(fontWeight: FontWeight.w600)),
+        ]))),
+        const SizedBox(height: 12),
+        const Text('Campañas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
+        if (ads.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay anuncios cargados.')),
+        ...ads.map((ad) {
+          final id = ad['id'].toString();
+          final state = _state(ad);
+          final m = metrics[id] ?? const {};
+          final seconds = (ad['display_seconds'] as num?)?.toInt() ?? 10;
+          return Card(color: Colors.white, margin: const EdgeInsets.only(top: 10), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if ((ad['image_url'] ?? '').toString().isNotEmpty) (ad['media_type'] == 'video'
+                ? Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFFE5F0E9), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.video_file_outlined, color: Color(0xFF174B3A), size: 32))
+                : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(ad['image_url'].toString(), width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image_not_supported))))),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(ad['title']?.toString() ?? 'Anuncio', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF174B3A), fontSize: 16)),
+                Text(ad['advertiser_name']?.toString() ?? 'Sin anunciante'),
+                Text(ad['advertiser_type'] == 'national' ? 'Nacional' : 'Local' + ((ad['city'] ?? '').toString().isEmpty ? '' : ' · ' + ad['city'].toString() + ', ' + (ad['province'] ?? '').toString()), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                Text(_stateLabel(state) + ' · Vence: ' + _date(ad['expires_at']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(seconds.toString() + ' segundos por aparición · ' + (ad['price_ars'] == null ? 'Precio pendiente' : '\$' + ad['price_ars'].toString() + ' ARS por aparición'), style: const TextStyle(fontSize: 12)),
+              ])),
+            ]),
+            const SizedBox(height: 10),
+            Wrap(spacing: 12, runSpacing: 5, children: [
+              Text('Vistas: ' + (m['impression'] ?? 0).toString()),
+              Text('Clics: ' + (m['click'] ?? 0).toString()),
+              Text('WhatsApp: ' + (m['whatsapp_click'] ?? 0).toString()),
+              Text('Web: ' + (m['website_click'] ?? 0).toString()),
+            ]),
+            const Divider(height: 18),
+            Wrap(spacing: 2, runSpacing: 0, children: [
+              TextButton.icon(onPressed: busy ? null : () => _edit(ad), icon: const Icon(Icons.edit_outlined), label: const Text('Editar')),
+              if (state != 'active') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'active'), icon: const Icon(Icons.play_arrow), label: const Text('Activar / renovar')),
+              if (state == 'active') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'paused'), icon: const Icon(Icons.pause), label: const Text('Pausar')),
+              if (state != 'blocked') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'blocked'), icon: const Icon(Icons.block), label: const Text('Bloquear')),
+              TextButton.icon(onPressed: busy ? null : () => _delete(ad), icon: const Icon(Icons.delete_outline), label: const Text('Eliminar')),
+            ]),
+          ])));
+        }),
+      ]),
+  );
+
+}
+ + (((displaySeconds + 9) ~/ 10) * _rate!).toString() + ' ARS', style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF174B3A))),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(initialValue: status, decoration: const InputDecoration(labelText: 'Estado'), items: const [DropdownMenuItem(value: 'draft', child: Text('Borrador')), DropdownMenuItem(value: 'active', child: Text('Activo')), DropdownMenuItem(value: 'paused', child: Text('Pausado')), DropdownMenuItem(value: 'blocked', child: Text('Bloqueado'))], onChanged: (v) => refresh(() => status = v ?? 'draft')),
         ])))),
