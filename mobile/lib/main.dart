@@ -1,4 +1,5 @@
 
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_screen.dart';
@@ -23,8 +24,38 @@ ImageProvider<Object> _sectionImage(String path) {
   return NetworkImage(path);
 }
 
+StreamSubscription<Uri>? appLinkSubscription;
+
+bool _isPasswordRecoveryLink(Uri? uri) {
+  return uri != null &&
+      uri.scheme == 'petconecta' &&
+      uri.host == 'reset-password';
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Capture the launch link before Supabase.initialize handles the callback.
+  // Supabase may emit passwordRecovery before AuthGate subscribes on cold start.
+  final appLinks = AppLinks();
+  try {
+    final initialLink = await appLinks.getInitialLink();
+    if (_isPasswordRecoveryLink(initialLink)) {
+      passwordRecoveryNotifier.value = true;
+    }
+    appLinkSubscription = appLinks.uriLinkStream.listen(
+      (uri) {
+        if (_isPasswordRecoveryLink(uri)) {
+          passwordRecoveryNotifier.value = true;
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Error al recibir enlace de autenticación: $error');
+      },
+    );
+  } catch (error) {
+    debugPrint('No se pudo inicializar la recepción de enlaces: $error');
+  }
 
   const url = String.fromEnvironment('SUPABASE_URL');
   const publishableKey =
