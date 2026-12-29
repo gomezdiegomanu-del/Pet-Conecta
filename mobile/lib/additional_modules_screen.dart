@@ -5,8 +5,6 @@ import 'announcements_admin_screen.dart';
 
 const _green = Color(0xFF174B3A);
 const _mint = Color(0xFFE5F0E9);
-const _cream = Color(0xFFF8F7F2);
-const _ink = Color(0xFF24342D);
 const _muted = Color(0xFF78847D);
 
 class PetMatchScreen extends StatefulWidget {
