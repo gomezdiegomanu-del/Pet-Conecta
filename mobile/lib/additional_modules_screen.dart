@@ -24,6 +24,8 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
   final _search = TextEditingController();
   String _speciesFilter = 'all';
   String _sexFilter = 'all';
+  String _breedFilter = '';
+  String _ageFilter = 'all';
   @override
   void initState() {
     super.initState();
@@ -126,16 +128,46 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
     }
   }
 
+  int? _ageInYears(dynamic birthDate) {
+    if (birthDate == null) return null;
+    final date = DateTime.tryParse(birthDate.toString());
+    if (date == null) return null;
+    final now = DateTime.now();
+    var years = now.year - date.year;
+    if (now.month < date.month ||
+        (now.month == date.month && now.day < date.day)) years--;
+    return years < 0 ? null : years;
+  }
+
+  String _ageLabel(dynamic birthDate) {
+    final years = _ageInYears(birthDate);
+    if (years == null) return 'Edad no informada';
+    if (years == 0) {
+      final date = DateTime.tryParse(birthDate.toString())!;
+      final months = (DateTime.now().difference(date).inDays / 30).floor();
+      return months <= 0 ? 'Menos de 1 mes' : '$months ${months == 1 ? 'mes' : 'meses'}';
+    }
+    return '$years ${years == 1 ? 'año' : 'años'}';
+  }
+
   List<Map<String, dynamic>> get _filteredPets {
     final query = _search.text.trim().toLowerCase();
+    final breedQuery = _breedFilter.trim().toLowerCase();
     return _pets.where((pet) {
-      final speciesOk =
-          _speciesFilter == 'all' || pet['species'] == _speciesFilter;
+      final speciesOk = _speciesFilter == 'all' || pet['species'] == _speciesFilter;
       final sexOk = _sexFilter == 'all' || pet['sex'] == _sexFilter;
-      final text =
-          '${pet['name'] ?? ''} ${pet['breed'] ?? ''} ${pet['description'] ?? ''}'
-              .toLowerCase();
-      return speciesOk && sexOk && (query.isEmpty || text.contains(query));
+      final breed = (pet['breed'] ?? '').toString().toLowerCase();
+      final breedOk = breedQuery.isEmpty || breed.contains(breedQuery);
+      final age = _ageInYears(pet['birth_date']);
+      final ageOk = switch (_ageFilter) {
+        'puppy' => age != null && age < 1,
+        'young' => age != null && age >= 1 && age < 3,
+        'adult' => age != null && age >= 3 && age < 8,
+        'senior' => age != null && age >= 8,
+        _ => true,
+      };
+      final text = '${pet['name'] ?? ''} ${pet['breed'] ?? ''} ${pet['description'] ?? ''}'.toLowerCase();
+      return speciesOk && sexOk && breedOk && ageOk && (query.isEmpty || text.contains(query));
     }).toList();
   }
 
@@ -162,6 +194,16 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
               decoration: const InputDecoration(
                 labelText: 'Buscar por nombre, raza o descripción',
                 prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (value) => setState(() => _breedFilter = value),
+              decoration: const InputDecoration(
+                labelText: 'Raza que buscás',
+                hintText: 'Ej.: Labrador, Caniche, Siamés...',
+                prefixIcon: Icon(Icons.pets),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -193,6 +235,22 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
                     value: 'unknown', child: Text('No especificado')),
               ],
               onChanged: (value) => setState(() => _sexFilter = value ?? 'all'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _ageFilter,
+              decoration: const InputDecoration(
+                labelText: 'Edad que preferís',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('Cualquier edad')),
+                DropdownMenuItem(value: 'puppy', child: Text('Cachorro / menor de 1 año')),
+                DropdownMenuItem(value: 'young', child: Text('Joven / 1 a 2 años')),
+                DropdownMenuItem(value: 'adult', child: Text('Adulto / 3 a 7 años')),
+                DropdownMenuItem(value: 'senior', child: Text('Senior / 8 años o más')),
+              ],
+              onChanged: (value) => setState(() => _ageFilter = value ?? 'all'),
             ),
             const SizedBox(height: 14),
             if (_filteredPets.isEmpty)
@@ -230,6 +288,8 @@ class _PetMatchScreenState extends State<PetMatchScreen> {
                                       color: _green)),
                               Text(
                                   '${_speciesLabel(p['species'])}, ${p['breed'] ?? 'Raza no especificada'}, ${_sexLabel(p['sex'])}',
+                                  style: const TextStyle(color: _muted)),
+                              Text('Edad: ${_ageLabel(p['birth_date'])}',
                                   style: const TextStyle(color: _muted)),
                               if ((p['description'] ?? '')
                                   .toString()
