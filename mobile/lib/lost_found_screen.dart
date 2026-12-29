@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'argentina_locations.dart';
+import 'content_moderation.dart';
 
 const _lfForest = Color(0xFF174B3A);
 const _lfEmerald = Color(0xFF23845B);
@@ -49,6 +50,15 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
   Future<void> _loadReports() async {
     setState(() => _loading = true);
     try {
+      final user = _client.auth.currentUser;
+      final blockedRows = user == null
+          ? <dynamic>[]
+          : await _client
+              .from('user_blocks')
+              .select('blocked_id')
+              .eq('blocker_id', user.id);
+      final blockedIds =
+          blockedRows.map((row) => row['blocked_id'].toString()).toSet();
       final rows = await _client
           .from('lost_found_reports')
           .select()
@@ -56,7 +66,10 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() {
-        _reports = List<Map<String, dynamic>>.from(rows);
+        _reports = List<Map<String, dynamic>>.from(rows)
+            .where((item) =>
+                !blockedIds.contains(item['reporter_id']?.toString()))
+            .toList();
         _loading = false;
       });
     } catch (error) {
@@ -525,7 +538,15 @@ class _LostFoundScreenState extends State<LostFoundScreen> {
               if (isOwner) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(onPressed: () => _markReunited(report), tooltip: 'Marcar como resuelta', icon: const Icon(Icons.check_circle_outline)),
-              ],
+              ] else
+                contentModerationMenu(
+                  context: context,
+                  client: _client,
+                  contentType: 'lost_found_reports',
+                  contentId: report['id'].toString(),
+                  contentLabel: 'este aviso de mascota',
+                  onBlocked: () { _loadReports(); },
+                ),
             ]),
             if (isOwner) ...[
               const SizedBox(height: 6),
