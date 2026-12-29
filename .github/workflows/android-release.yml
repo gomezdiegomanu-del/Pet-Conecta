@@ -66,7 +66,7 @@ jobs:
         shell: bash
         run: |
           APP_VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1 | cut -d+ -f1)"
-          if [ "$APP_VERSION" != "0.2.2" ]; then
+          if [ "$APP_VERSION" != "0.2.3" ]; then
             echo "Version inesperada: $APP_VERSION (se esperaba 0.2.2)"
             exit 1
           fi
