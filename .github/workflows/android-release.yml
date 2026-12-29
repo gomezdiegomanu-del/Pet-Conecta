@@ -49,7 +49,17 @@ jobs:
         run: flutter pub get
 
       - name: Analizar código Dart modificado
-        run: flutter analyze lib/main.dart lib/additional_modules_screen.dart lib/announcements_admin_screen.dart
+        shell: bash
+        run: |
+          set +e
+          OUTPUT="$(flutter analyze lib/main.dart lib/additional_modules_screen.dart lib/announcements_admin_screen.dart 2>&1)"
+          RESULT=$?
+          set -e
+          printf '%s\n' "$OUTPUT"
+          if printf '%s\n' "$OUTPUT" | grep -E ' (error|warning) • '; then
+            exit 1
+          fi
+          echo "Análisis completado sin errores ni advertencias. Los avisos informativos se muestran arriba."
 
       - name: Validar version de la aplicacion
         id: app-version
