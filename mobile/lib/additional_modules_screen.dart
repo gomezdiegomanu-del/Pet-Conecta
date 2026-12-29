@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'business_directory_screen.dart';
 import 'announcements_admin_screen.dart';
+import 'content_moderation.dart';
 
 const _green = Color(0xFF174B3A);
 const _mint = Color(0xFFE5F0E9);
@@ -297,6 +298,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _load() async {
     try {
+      final user = _db.auth.currentUser;
+      final blockedRows = user == null
+          ? <dynamic>[]
+          : await _db
+              .from('user_blocks')
+              .select('blocked_id')
+              .eq('blocker_id', user.id);
+      final blockedIds = blockedRows
+          .map((row) => row['blocked_id'].toString())
+          .toSet();
       final rows = await _db
           .from('community_posts')
           .select()
@@ -304,7 +315,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() {
-        _posts = List<Map<String, dynamic>>.from(rows);
+        _posts = List<Map<String, dynamic>>.from(rows)
+            .where((post) =>
+                !blockedIds.contains(post['author_id']?.toString()))
+            .toList();
         _loading = false;
       });
     } catch (error) {
@@ -518,6 +532,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   ),
                                 ),
                               ),
+                              if (p['author_id'] != _db.auth.currentUser?.id)
+                                contentModerationMenu(
+                                  context: context,
+                                  client: _db,
+                                  contentType: 'community_posts',
+                                  contentId: p['id'].toString(),
+                                  contentLabel: 'esta publicación',
+                                  onBlocked: () { _load(); },
+                                ),
                               if (p['author_id'] == _db.auth.currentUser?.id) ...[
                                 IconButton(
                                   tooltip: 'Editar publicación',
