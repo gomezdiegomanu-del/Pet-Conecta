@@ -86,7 +86,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
       final rows = await _db
           .from('businesses')
           .select(
-            'id,owner_id,name,category,description,email,phone,whatsapp,address,city,province,locality,instagram,website,opening_hours,services,status,created_at',
+            'id,owner_id,name,category,description,email,phone,whatsapp,address,city,province,locality,instagram,website,opening_hours,services,matricula,matricula_consejo,matricula_provincia,status,created_at',
           )
           .inFilter('category', _categories)
           .order('name');
@@ -235,6 +235,15 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
                             ? 'Productos disponibles'
                             : 'Servicios ofrecidos',
                         maxLines: 3),
+                    if (category == 'veterinary') ...[
+                      _field(
+                        matricula,
+                        'Matrícula profesional *',
+                        required: true,
+                      ),
+                      _field(matriculaConsejo, 'Consejo / Colegio veterinario'),
+                      _field(matriculaProvincia, 'Provincia de matriculación'),
+                    ],
                     _field(email, 'Correo electrónico',
                         keyboard: TextInputType.emailAddress),
                     _field(phone, 'Teléfono', keyboard: TextInputType.phone),
@@ -303,6 +312,17 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
                             'website': _nullIfEmpty(website.text),
                             'opening_hours': hours.text.trim(),
                             'services': _nullIfEmpty(services.text),
+                            if (category == 'veterinary') ...{
+                              'matricula': matricula.text.trim(),
+                              'matricula_consejo':
+                                  _nullIfEmpty(matriculaConsejo.text),
+                              'matricula_provincia':
+                                  _nullIfEmpty(matriculaProvincia.text),
+                            } else ...{
+                              'matricula': null,
+                              'matricula_consejo': null,
+                              'matricula_provincia': null,
+                            },
                           };
                           try {
                             String businessId;
