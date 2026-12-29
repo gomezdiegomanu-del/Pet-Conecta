@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -416,6 +419,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
   final _db = Supabase.instance.client;
   final _text = TextEditingController();
   List<Map<String, dynamic>> _posts = [];
+  Uint8List? _mediaBytes;
+  String? _mediaName;
+  String? _mediaMime;
   bool _loading = true;
   bool _saving = false;
   @override
@@ -462,28 +468,51 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
   }
 
+  Future<void> _pickCommunityMedia() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'], withData: true);
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) { _message('No se pudo leer el archivo.'); return; }
+      if (bytes.length > 10 * 1024 * 1024) { _message('El archivo no puede superar los 10 MB.'); return; }
+      final ext = (file.extension ?? '').toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'pdf'].contains(ext)) { _message('Solo se permiten JPG, PNG o PDF.'); return; }
+      setState(() { _mediaBytes = bytes; _mediaName = file.name; _mediaMime = ext == 'pdf' ? 'application/pdf' : 'image/$ext'; });
+    } catch (error) { _message('No se pudo seleccionar el archivo: $error'); }
+  }
+
   Future<void> _publish() async {
     final user = _db.auth.currentUser;
-    if (user == null) {
-      _message('Iniciá sesión para publicar.');
-      return;
-    }
-    if (_text.text.trim().length < 5) {
-      _message('Escribí un mensaje un poco más completo.');
-      return;
-    }
+    if (user == null) { _message('Iniciá sesión para publicar.'); return; }
+    final body = _text.text.trim();
+    if (body.length < 5 && _mediaBytes == null) { _message('Escribí un mensaje o adjuntá una imagen/PDF.'); return; }
     setState(() => _saving = true);
+    String? uploadedPath;
     try {
-      await _db
-          .from('community_posts')
-          .insert({'author_id': user.id, 'body': _text.text.trim()});
+      String? mediaUrl;
+      if (_mediaBytes != null && _mediaName != null && _mediaMime != null) {
+        final ext = _mediaName!.split('.').last.toLowerCase();
+        uploadedPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+        await _db.storage.from('community-media').uploadBinary(uploadedPath!, _mediaBytes!, fileOptions: FileOptions(contentType: _mediaMime!, upsert: false));
+        mediaUrl = _db.storage.from('community-media').getPublicUrl(uploadedPath!);
+      }
+      await _db.from('community_posts').insert({'author_id': user.id, 'body': body.isEmpty ? 'Material informativo' : body, 'media_url': mediaUrl, 'media_type': _mediaMime, 'media_name': _mediaName});
       _text.clear();
+      if (mounted) setState(() { _mediaBytes = null; _mediaName = null; _mediaMime = null; });
       await _load();
     } catch (error) {
+      if (uploadedPath != null) { try { await _db.storage.from('community-media').remove([uploadedPath]); } catch (_) {} }
       _message('No se pudo publicar: $error');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Widget _communityAttachment(Map<String, dynamic> post) {
+    final url = post['media_url']?.toString();
+    if (url == null || url.isEmpty) return const SizedBox.shrink();
+    final type = post['media_type']?.toString() ?? '';
+    if (type.startsWith('image/')) return Padding(padding: const EdgeInsets.only(top: 12), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('No se pudo mostrar la imagen.'))));
+    return Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton.icon(onPressed: () async { final uri = Uri.tryParse(url); if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication); }, icon: const Icon(Icons.picture_as_pdf_outlined), label: Text(post['media_name']?.toString().isNotEmpty == true ? 'Abrir PDF: ${post['media_name']}' : 'Abrir documento PDF')));
   }
 
   Future<void> _editPost(Map<String, dynamic> post) async {
@@ -609,6 +638,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Card(color: _mint, child: Padding(padding: EdgeInsets.all(16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.event_note_outlined, color: _green, size: 28),
+              SizedBox(width: 12),
+              Expanded(child: Text('Informate y participá: compartimos información, convocatorias, encuentros, jornadas, campañas y actividades para la comunidad. Podés publicar avisos y adjuntar flyers o documentos en JPG/PNG o PDF.', style: TextStyle(color: _green, height: 1.45))),
+            ]))),
+            const SizedBox(height: 12),
             Card(
               color: Colors.white,
               child: Padding(
@@ -620,18 +655,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         style: TextStyle(
                             fontWeight: FontWeight.bold, color: _green)),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: _text,
-                      maxLines: 3,
-                      maxLength: 1000,
-                      decoration: const InputDecoration(
-                          hintText:
-                              'Contanos una historia, consulta o consejo...',
-                          border: OutlineInputBorder()),
-                    ),
-                    FilledButton(
-                        onPressed: _saving ? null : _publish,
-                        child: Text(_saving ? 'Publicando...' : 'Publicar')),
+                    TextField(controller: _text, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(hintText: 'Compartí información, una convocatoria, encuentro o actividad...', border: OutlineInputBorder())),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(onPressed: _saving ? null : _pickCommunityMedia, icon: const Icon(Icons.attach_file), label: const Text('Adjuntar flyer o documento (JPG/PNG/PDF)')),
+                    if (_mediaName != null) Row(children: [
+                      const Icon(Icons.insert_drive_file_outlined, color: _green),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(_mediaName!, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      IconButton(tooltip: 'Quitar archivo', onPressed: _saving ? null : () => setState(() { _mediaBytes = null; _mediaName = null; _mediaMime = null; }), icon: const Icon(Icons.close)),
+                    ]),
+                    FilledButton(onPressed: _saving ? null : _publish, child: Text(_saving ? 'Publicando...' : 'Publicar')),
                   ],
                 ),
               ),
@@ -651,9 +684,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(p['body']?.toString() ?? '',
-                              style:
-                                  const TextStyle(fontSize: 15, height: 1.45)),
+                          Text(p['body']?.toString() ?? '', style: const TextStyle(fontSize: 15, height: 1.45)),
+                          _communityAttachment(p),
                           const SizedBox(height: 8),
                           Row(
                             children: [
