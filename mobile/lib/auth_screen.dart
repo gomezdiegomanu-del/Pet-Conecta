@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 bool supabaseInitialized = false;
 String? supabaseInitializationError;
@@ -91,6 +92,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _loading = false;
   bool _hidePassword = true;
+  bool _acceptedTerms = false;
 
   @override
   void dispose() {
@@ -108,6 +110,10 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    if (!_isLogin && !_acceptedTerms) {
+      _showMessage('Antes de registrarte, aceptá los términos y la política de privacidad.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
 
@@ -167,6 +173,13 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _openLegalPage(String page) async {
+    final uri = Uri.parse(
+      'https://gomezdiegomanu-del.github.io/Pet-Conecta/$page',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   String _friendlyAuthError(String message) {
     final value = message.toLowerCase();
     if (value.contains('invalid login credentials')) {
@@ -179,7 +192,7 @@ class _AuthScreenState extends State<AuthScreen> {
       return 'Ese correo ya tiene una cuenta. Iniciá sesión o recuperá tu contraseña.';
     }
     if (value.contains('password')) {
-      return 'La contraseña no cumple los requisitos. Usá al menos 8 letras o números.';
+      return 'La contraseña no cumple los requisitos. Usá al menos 8 caracteres.';
     }
     return message;
   }
@@ -302,13 +315,40 @@ class _AuthScreenState extends State<AuthScreen> {
                                 if (value.length < 8) {
                                   return 'Usá al menos 8 caracteres';
                                 }
-                                if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
-                                  return 'Usá solamente letras y números, sin símbolos';
-                                }
                               }
                               return null;
                             },
                           ),
+                          if (!_isLogin) ...[
+                            CheckboxListTile(
+                              value: _acceptedTerms,
+                              onChanged: _loading
+                                  ? null
+                                  : (value) => setState(
+                                        () => _acceptedTerms = value ?? false,
+                                      ),
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              dense: true,
+                              title: const Text(
+                                'Acepto los términos y la política de privacidad',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              children: [
+                                TextButton(
+                                  onPressed: () => _openLegalPage('terms.html'),
+                                  child: const Text('Leer términos'),
+                                ),
+                                TextButton(
+                                  onPressed: () => _openLegalPage('privacy.html'),
+                                  child: const Text('Leer privacidad'),
+                                ),
+                              ],
+                            ),
+                          ],
                           if (_isLogin)
                             Align(
                               alignment: Alignment.centerRight,
@@ -345,7 +385,10 @@ class _AuthScreenState extends State<AuthScreen> {
                             onPressed: _loading
                                 ? null
                                 : () {
-                                    setState(() => _isLogin = !_isLogin);
+                                    setState(() {
+                                      _isLogin = !_isLogin;
+                                      _acceptedTerms = false;
+                                    });
                                     _formKey.currentState?.reset();
                                   },
                             child: Text(
@@ -505,9 +548,6 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                           validator: (value) {
                             if (value == null || value.length < 8) {
                               return 'Usá al menos 8 caracteres';
-                            }
-                            if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
-                              return 'Usá solamente letras y números';
                             }
                             return null;
                           },
