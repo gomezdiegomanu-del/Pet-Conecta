@@ -58,9 +58,10 @@ void main() {
     expect(find.text('Nueva contraseña'), findsOneWidget);
     expect(find.text('GUARDAR NUEVA CONTRASEÑA'), findsOneWidget);
 
-    passwordRecoveryNotifier.value = false;
-    await tester.pump();
+    // Dispose AuthGate before switching back to the login route, because
+    // the isolated widget test intentionally has no initialized Supabase client.
     await tester.pumpWidget(const SizedBox.shrink());
+    passwordRecoveryNotifier.value = false;
     supabaseInitialized = false;
   });
 }
