@@ -11,7 +11,8 @@ Aplicación Android desarrollada con Flutter y Supabase para conectar familias, 
 - NOVIO/A (perfiles y conexiones entre mascotas).
 - Comunidad, con herramientas para denunciar contenido y bloquear usuarios.
 - Directorio de veterinarias, PET SHOP y servicios.
-- Administración y campañas de anuncios.
+- Notificaciones internas de cuenta y solicitudes.
+- Administración, moderación y campañas de anuncios.
 - Métricas internas de campañas.
 
 ## Android
