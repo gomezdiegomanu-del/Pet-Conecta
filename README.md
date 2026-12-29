@@ -1,39 +1,53 @@
-# PET CONECTA — versión corregida
+# PET CONECTA — versión 0.2.4
 
-Aplicación Flutter + Supabase para mascotas, adopciones, avisos de mascotas perdidas/encontradas, NOVIO/A, comunidad, veterinarias, PET SHOP, servicios y administración en Argentina.
+Aplicación Android desarrollada con Flutter y Supabase para conectar familias, mascotas, organizaciones y prestadores de servicios en Argentina.
 
-## Estructura
-- `mobile/`: aplicación Flutter.
-- `supabase/migrations/`: migraciones SQL del proyecto.
-- `REVISION_Y_PUESTA_EN_MARCHA.txt`: alcance, límites de validación y orden de instalación.
+## Módulos
 
-## Cambios incluidos en esta revisión
-- NOVIO/A: consulta una vista que no expone identificadores de propietarios, teléfonos ni direcciones; incorpora filtros por especie, sexo y texto, y oculta mascotas a las que ya se envió un "Me gusta".
-- Veterinarias, PET SHOP y servicios: directorio propio de establecimientos aprobados; registro con provincia/localidad, contacto, horarios y servicios/productos individuales; edición y eliminación de registros aún pendientes o rechazados.
-- Turnos veterinarios: la solicitud se guarda en Supabase y después permite continuar por WhatsApp; el establecimiento puede revisar y actualizar el estado.
-- Adopciones: se mantienen publicación, edición y eliminación por el titular.
-- Mascotas perdidas/encontradas: se incorporan edición, eliminación y marcado como resuelto por el titular.
-- Seguridad: se restringe la lectura general de perfiles y mascotas; NOVIO/A consume una vista pública limitada.
-- Panel: conteos mediante una función de servidor, sin descargar todas las filas.
-- Errores visibles en castellano y versión `0.2.1+4`.
+- Registro, inicio de sesión y recuperación de contraseña.
+- Perfil personal y fichas de mascotas.
+- Adopciones.
+- Mascotas perdidas y encontradas.
+- NOVIO/A (perfiles y conexiones entre mascotas).
+- Comunidad, con herramientas para denunciar contenido y bloquear usuarios.
+- Directorio de veterinarias, PET SHOP y servicios.
+- Administración y campañas de anuncios.
+- Métricas internas de campañas.
 
-## Configuración
-En PowerShell, dentro de `mobile`:
+## Android
+
+- Versión: `0.2.4+9`.
+- Identificador de aplicación conservado para permitir actualizar instalaciones directas existentes: `com.example.pet_conecta`.
+- Nivel de API objetivo: Android 16 / API 36.
+- La compilación de GitHub Actions genera APK firmado para descarga directa y AAB firmado para Google Play.
+- Firma de carga: keystore de publicación almacenado en GitHub Actions Secrets. No guardar el keystore ni contraseñas en el repositorio.
+
+## Compilar localmente
+
+Desde la carpeta `mobile`:
 
 ```powershell
-$env:Path = "$env:USERPROFILE\Desktop\flutter\bin;$env:Path"
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --debug --dart-define="SUPABASE_URL=$env:SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY"
+flutter build apk --release --dart-define="SUPABASE_URL=$env:SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY"
+flutter build appbundle --release --dart-define="SUPABASE_URL=$env:SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY"
 ```
 
-No guardar `service_role` en la app. Usar únicamente la publishable/anon key del proyecto.
+La aplicación debe recibir únicamente la clave pública `SUPABASE_PUBLISHABLE_KEY`. Nunca incluir `service_role`, claves secretas ni credenciales de administración en el cliente.
 
-## Migración 006
-La migración `006_seguridad_y_compatibilidad.sql` está preparada para el esquema inicial que contiene `profiles`, `pets`, `businesses`, `business_services`, `adoptions`, `lost_found_reports`, `community_posts` y `platform_admins`, con las migraciones 003, 004 y 005 aplicadas.
+## Publicaciones automáticas
 
-**No ejecutar a ciegas en una base cuyo esquema no fue verificado.** La migración incluye una comprobación previa de tablas y se cancela si falta alguna. Ejecutarla una sola vez desde Supabase → SQL Editor, luego de confirmar que las migraciones 003, 004 y 005 ya están aplicadas. Revisar el resultado completo antes de continuar.
+El workflow `.github/workflows/android-release.yml` valida dependencias, analiza código, ejecuta pruebas, verifica la firma, compila APK y AAB, y publica ambos archivos en GitHub Releases cuando el proceso termina correctamente.
 
-## Alcance que requiere validación en el entorno real
-Esta entrega contiene código fuente y SQL; no incluye un APK firmado para distribución. El entorno de trabajo usado para preparar esta revisión no dispone de Flutter/Dart ni de conexión a la base Supabase, por lo que `flutter analyze`, `flutter test`, compilación APK, políticas activas y operaciones reales de guardado no pudieron ejecutarse aquí. Deben validarse en el proyecto local antes de publicar.
+## Información legal
+
+- [Política de privacidad](privacy.html)
+- [Términos y normas de la comunidad](terms.html)
+- [Solicitud de eliminación de cuenta y datos](delete-account.html)
+
+## Preparación para Google Play
+
+Antes de enviar la aplicación a producción, completar en Play Console la ficha de tienda, capturas reales, icono y gráfico promocional, clasificación de contenido, público objetivo, declaración de anuncios, Seguridad de los datos, acceso para revisores y pruebas requeridas por el tipo de cuenta. Subir el archivo AAB generado por el workflow, no el APK.
+
+La publicación y aprobación final dependen de la cuenta del desarrollador y de la revisión de Google Play.
