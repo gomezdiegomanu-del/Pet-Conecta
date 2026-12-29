@@ -29,29 +29,6 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  bool _recoveringPassword = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _recoveringPassword = passwordRecoveryNotifier.value;
-    passwordRecoveryNotifier.addListener(_handlePasswordRecoveryChange);
-  }
-
-  void _handlePasswordRecoveryChange() {
-    if (!mounted) return;
-    final recovering = passwordRecoveryNotifier.value;
-    if (_recoveringPassword != recovering) {
-      setState(() => _recoveringPassword = recovering);
-    }
-  }
-
-  @override
-  void dispose() {
-    passwordRecoveryNotifier.removeListener(_handlePasswordRecoveryChange);
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!supabaseInitialized) {
@@ -69,15 +46,20 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
 
-    if (_recoveringPassword) return const PasswordRecoveryScreen();
+    return ValueListenableBuilder<bool>(
+      valueListenable: passwordRecoveryNotifier,
+      builder: (context, recovering, child) {
+        if (recovering) return const PasswordRecoveryScreen();
 
-    return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        if (Supabase.instance.client.auth.currentSession != null) {
-          return widget.homeBuilder(context);
-        }
-        return const AuthScreen();
+        return StreamBuilder<AuthState>(
+          stream: Supabase.instance.client.auth.onAuthStateChange,
+          builder: (context, snapshot) {
+            if (Supabase.instance.client.auth.currentSession != null) {
+              return widget.homeBuilder(context);
+            }
+            return const AuthScreen();
+          },
+        );
       },
     );
   }
