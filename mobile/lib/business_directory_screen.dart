@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'argentina_locations.dart';
+import 'content_moderation.dart';
 
 const _businessGreen = Color(0xFF174B3A);
 const _businessEmerald = Color(0xFF23845B);
@@ -76,6 +77,12 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
         );
       }
 
+      final blockedRows = await _db
+          .from('user_blocks')
+          .select('blocked_id')
+          .eq('blocker_id', user.id);
+      final blockedIds =
+          blockedRows.map((row) => row['blocked_id'].toString()).toSet();
       final rows = await _db
           .from('businesses')
           .select(
@@ -84,7 +91,10 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
           .inFilter('category', _categories)
           .order('name');
 
-      final businessRows = List<Map<String, dynamic>>.from(rows);
+      final businessRows = List<Map<String, dynamic>>.from(rows)
+          .where((business) =>
+              !blockedIds.contains(business['owner_id']?.toString()))
+          .toList();
       final ids = businessRows.map((b) => b['id'].toString()).toList();
       final grouped = <String, List<Map<String, dynamic>>>{};
 
@@ -851,6 +861,14 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
                                           onPressed: () => _openMap(b),
                                           icon: const Icon(Icons.map_outlined),
                                           label: const Text('Cómo llegar')),
+                                    if (!own)
+                                      contentModerationMenu(
+                                          context: context,
+                                          client: _db,
+                                          contentType: 'businesses',
+                                          contentId: b['id'].toString(),
+                                          contentLabel: 'este establecimiento',
+                                          onBlocked: () { _load(); }),
                                     if (own)
                                       TextButton.icon(
                                           onPressed: () => _edit(business: b),
