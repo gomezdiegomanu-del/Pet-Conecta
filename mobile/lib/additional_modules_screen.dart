@@ -678,6 +678,13 @@ class _AdminScreenState extends State<AdminScreen> {
               .order('created_at', ascending: false)
               .limit(100);
           break;
+        case 'content_reports':
+          rows = await _db
+              .from('content_reports')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
         default:
           rows = await _db
               .from('lost_found_reports')
@@ -746,6 +753,29 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _reportStatus(
+      Map<String, dynamic> report, String status) async {
+    final id = report['id'];
+    if (id == null) return;
+    setState(() => _working = true);
+    try {
+      await _db
+          .from('content_reports')
+          .update({'status': status})
+          .eq('id', id);
+      _message(
+        status == 'resolved'
+            ? 'Denuncia marcada como revisada.'
+            : 'Denuncia descartada.',
+      );
+      await _openSection('content_reports');
+      await _refreshCounts();
+    } catch (error) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo actualizar la denuncia: $error');
+    }
+  }
+
   Future<void> _refreshCounts() async {
     try {
       final raw = await _db.rpc('admin_dashboard_counts');
@@ -762,18 +792,25 @@ class _AdminScreenState extends State<AdminScreen> {
       'businesses': 'Veterinarias, PET SHOP y servicios',
       'community_posts': 'Publicaciones de Comunidad',
       'adoptions': 'Publicaciones de Adopciones',
-      'lost_found_reports': 'Mascotas perdidas y encontradas'
+      'lost_found_reports': 'Mascotas perdidas y encontradas',
+      'content_reports': 'Denuncias de contenido',
+      'content_reports_pending': 'Denuncias pendientes'
     };
     return labels[key] ?? key;
   }
 
-  String _itemTitle(Map<String, dynamic> item) => (item['name'] ??
-          item['title'] ??
-          item['pet_name'] ??
-          item['body'] ??
-          item['description'] ??
-          'Registro')
-      .toString();
+  String _itemTitle(Map<String, dynamic> item) {
+    if (_section == 'content_reports') {
+      return 'Denuncia: ${item['content_type'] ?? 'contenido'}';
+    }
+    return (item['name'] ??
+            item['title'] ??
+            item['pet_name'] ??
+            item['body'] ??
+            item['description'] ??
+            'Registro')
+        .toString();
+  }
 
   @override
   Widget build(BuildContext context) => _page(
@@ -833,6 +870,11 @@ class _AdminScreenState extends State<AdminScreen> {
             'Comunidad',
             'Revisar y eliminar publicaciones inapropiadas.',
             () => _openSection('community_posts')),
+        _adminAction(
+            Icons.flag_outlined,
+            'Denuncias de contenido',
+            'Revisar denuncias enviadas por usuarios y marcar su resolución.',
+            () => _openSection('content_reports')),
         _adminAction(
             Icons.volunteer_activism_outlined,
             'Adopciones',
@@ -914,6 +956,12 @@ class _AdminScreenState extends State<AdminScreen> {
                                         .toString(),
                                     maxLines: 4,
                                     overflow: TextOverflow.ellipsis)),
+                          if (_section == 'content_reports') ...[
+                            const SizedBox(height: 5),
+                            Text('Contenido: ${item['content_id']}',
+                                style: const TextStyle(color: _muted, fontSize: 12)),
+                            Text('Motivo: ${item['reason'] ?? ''}'),
+                          ],
                           const SizedBox(height: 6),
                           Text('Estado: $status',
                               style:
@@ -942,6 +990,23 @@ class _AdminScreenState extends State<AdminScreen> {
                                         : () => _removePost(item),
                                     icon: const Icon(Icons.delete_outline),
                                     label: const Text('Eliminar'))),
+                          if (_section == 'content_reports' && status == 'pending')
+                            Wrap(spacing: 8, children: [
+                              TextButton.icon(
+                                onPressed: _working
+                                    ? null
+                                    : () => _reportStatus(item, 'resolved'),
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Marcar revisada'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _working
+                                    ? null
+                                    : () => _reportStatus(item, 'dismissed'),
+                                icon: const Icon(Icons.close_outlined),
+                                label: const Text('Descartar'),
+                              ),
+                            ]),
                         ])));
           }),
       ]);
