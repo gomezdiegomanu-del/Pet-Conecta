@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'auth_screen.dart';
 import 'profile_screen.dart';
 import 'adoptions_screen.dart';
@@ -279,6 +280,19 @@ const sections = <PetSection>[
     features: ['Indicadores', 'Moderación', 'Gestión de contenidos'],
     showImage: false,
   ),
+  PetSection(
+    title: 'Anunciantes',
+    subtitle: 'Tu marca en PET CONECTA',
+    description: 'Promocioná tus productos y servicios con alcance local o nacional.',
+    icon: Icons.campaign_rounded,
+    imageUrl: 'assets/images/comunidad.jpg',
+    features: [
+      'Publicidad local y nacional',
+      'Campañas para llegar a familias con mascotas',
+      'Consultá planes y solicitá tu adhesión',
+    ],
+    showImage: false,
+  ),
 ];
 
 class HomeShell extends StatefulWidget {
@@ -384,7 +398,9 @@ class _HomeShellState extends State<HomeShell> {
                                           ? const CommunityScreen()
                                           : selected == 9
                                               ? const AdminScreen()
-                                              : buildModule(section),
+                                              : selected == 10
+                                                  ? const AdvertisersScreen()
+                                                  : buildModule(section),
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         indicatorColor: mint,
@@ -490,22 +506,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    OutlinedButton(
-                      onPressed: () => openSection(1),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: forest,
-                        backgroundColor: Colors.white,
-                        side: BorderSide.none,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                      ),
-                      child: const Text(
-                        'Explorar NOVIO/A',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
+
                   ],
                 ),
               ],
@@ -526,7 +527,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
               Text(
-                '9 secciones',
+                '${sections.length - 1} secciones',
                 style: TextStyle(
                   color: muted,
                   fontSize: 12,
@@ -831,3 +832,78 @@ class ModuleCard extends StatelessWidget {
 
 
 
+
+
+class AdvertisersScreen extends StatelessWidget {
+  const AdvertisersScreen({super.key});
+
+  Future<void> _openAssociationPage(BuildContext context) async {
+    final uri = Uri.parse('https://gomezdiegomanu-del.github.io/Pet-Conecta/asociarse.html');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir la página de adhesiones.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: forest,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.campaign_rounded, color: gold, size: 42),
+                SizedBox(height: 16),
+                Text('Anunciá en PET CONECTA',
+                    style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800)),
+                SizedBox(height: 10),
+                Text('Acercá tu marca a personas que aman y cuidan a sus mascotas, con opciones de difusión local y nacional.',
+                    style: TextStyle(color: Colors.white70, height: 1.5)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          const Text('Opciones para tu marca',
+              style: TextStyle(color: forest, fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          const ListTile(
+            leading: Icon(Icons.location_on_rounded, color: emerald),
+            title: Text('Publicidad local'),
+            subtitle: Text('Llegá a usuarios de tu ciudad o zona.'),
+          ),
+          const ListTile(
+            leading: Icon(Icons.public_rounded, color: emerald),
+            title: Text('Publicidad nacional'),
+            subtitle: Text('Difundí tu negocio o marca en distintas provincias.'),
+          ),
+          const ListTile(
+            leading: Icon(Icons.insights_rounded, color: emerald),
+            title: Text('Campañas y resultados'),
+            subtitle: Text('Consultá opciones de visibilidad y seguimiento.'),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _openAssociationPage(context),
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Conocer planes y asociarme'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
