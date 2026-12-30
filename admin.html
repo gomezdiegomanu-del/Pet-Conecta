@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174b3a"><title>Administración | PET CONECTA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--forest:#174b3a;--emerald:#23845b;--mint:#e5f0e9;--cream:#f8f7f2;--ink:#24342d;--muted:#78847d;--line:#e4e9e2;--gold:#c6a66b;--red:#a43b35}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px "DM Sans",Arial,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}.brand{font:800 19px Manrope;color:var(--forest);letter-spacing:.02em}.brand small{display:block;font:500 11px "DM Sans";color:var(--muted);letter-spacing:.12em}.top-right{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:calc(100vh - 66px)}aside{background:#fff;border-right:1px solid var(--line);padding:20px 14px}aside h3{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:12px 10px}nav button{width:100%;border:0;background:transparent;text-align:left;padding:11px 12px;border-radius:10px;color:var(--ink);font-weight:600;margin:2px 0}nav button:hover,nav button.active{background:var(--mint);color:var(--forest)}main{padding:28px;max-width:1450px;width:100%;margin:0 auto}.hero{background:linear-gradient(120deg,var(--forest),var(--emerald));color:#fff;padding:25px 28px;border-radius:18px;margin-bottom:22px}.hero h1{margin:0 0 6px;font:800 25px Manrope}.hero p{margin:0;color:#e4eee8}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.stat,.panel,.item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;color:var(--forest);font-size:27px;margin-top:4px}.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 14px}.heading h2{font:800 21px Manrope;color:var(--forest);margin:0}.muted{color:var(--muted)}.list{display:grid;gap:12px}.item h3{margin:0 0 7px;color:var(--forest);font-size:17px}.meta{font-size:13px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.btn{border:1px solid var(--line);background:#fff;color:var(--forest);border-radius:9px;padding:9px 13px;font-weight:700}.btn.primary{background:var(--forest);border-color:var(--forest);color:white}.btn.danger{color:var(--red)}.btn:disabled{opacity:.5;cursor:wait}.pill{display:inline-block;background:var(--mint);color:var(--forest);padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700}.empty{padding:35px;text-align:center;background:#fff;border:1px dashed var(--line);border-radius:14px;color:var(--muted)}.login{max-width:440px;margin:8vh auto;padding:30px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #102f2510}.login h1{color:var(--forest);font:800 24px Manrope}.field{display:grid;gap:6px;margin:14px 0}.field label{font-size:13px;font-weight:700}.field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:11px;background:#fff}.notice{padding:12px 14px;background:#fff7e6;border:1px solid #f0dfb7;border-radius:10px;color:#6b5424;margin:12px 0;font-size:13px}.error{color:var(--red);font-size:13px;margin-top:10px}.overlay{position:fixed;inset:0;background:#10251dcc;z-index:20;display:grid;place-items:center;padding:18px}.dialog{background:#fff;border-radius:15px;padding:22px;width:min(520px,100%);max-height:85vh;overflow:auto}.dialog h3{margin-top:0;color:var(--forest)}.filelink{display:block;margin:8px 0;color:var(--forest);font-weight:700;overflow-wrap:anywhere}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:10px;overflow:auto}aside h3{display:none}nav{display:flex;gap:5px;min-width:max-content}nav button{width:auto;white-space:nowrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:18px}}
+@media(max-width:520px){.top{padding:12px}.top-right #userEmail{display:none}main{padding:13px}.grid{grid-template-columns:1fr 1fr}.stat{padding:12px}.stat strong{font-size:22px}.hero{padding:20px}.hero h1{font-size:21px}}
+</style></head>
+<body>
+<header class="top"><div class="brand">PET CONECTA <small>PANEL DE ADMINISTRACIÓN</small></div><div class="top-right"><span id="userEmail"></span><button class="btn" id="logoutBtn">Cerrar sesión</button></div></header>
+<section id="loginView" class="login"><h1>Acceso administrativo</h1><p class="muted">Ingresá con tu cuenta de PET CONECTA. Solo las cuentas habilitadas como administradoras pueden entrar.</p>
+<form id="loginForm"><div class="field"><label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn primary" style="width:100%" type="submit">Ingresar</button><div id="loginError" class="error"></div></form></section>
+<div id="appView" class="layout hidden"><aside><h3>Administración general</h3><nav id="navigation">
+<button data-section="dashboard" class="active">Resumen</button><button data-section="advertising_requests">Auspiciantes</button><button data-section="commercial_subscriptions">Planes y pagos</button><button data-section="association_applications">Adhesiones</button><button data-section="businesses">Comercios</button><button data-section="community_posts">Comunidad</button><button data-section="content_reports">Denuncias</button><button data-section="adoptions">Adopciones</button><button data-section="lost_found_reports">Mascotas perdidas</button><button data-section="admin_users" id="adminsNav" class="hidden">Administradores</button></nav></aside>
+<main><section id="dashboard"><div class="hero"><h1>Administración de PET CONECTA</h1><p>Gestioná solicitudes, comercios, campañas, pagos y contenidos desde tu computadora.</p></div><div class="grid" id="stats"></div><div class="notice">El acceso se valida con la sesión de Supabase y la lista de administradores. La cuenta principal es la única que puede gestionar otros administradores.</div></section><section id="sectionView" class="hidden"><div class="heading"><h2 id="sectionTitle"></h2><button class="btn" id="refreshBtn">Actualizar</button></div><div id="sectionList" class="list"></div></section></main></div>
+<div id="modal" class="overlay hidden"><div class="dialog"><div id="modalContent"></div><div class="actions"><button class="btn" id="closeModal">Cerrar</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://uzpzzetvfxxeodvxjxaj.supabase.co";
+const SUPABASE_KEY="sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let currentSection="dashboard",isSuperAdmin=false,working=false;
+const labels={businesses:"Comercios y servicios",commercial_subscriptions:"Planes, pagos y medallas",association_applications:"Solicitudes de adhesión",advertising_requests:"Solicitudes de auspiciantes",community_posts:"Publicaciones de Comunidad",adoptions:"Adopciones",lost_found_reports:"Mascotas perdidas y encontradas",content_reports:"Denuncias de contenido",admin_users:"Administradores"};
+const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>"$ "+Number(v||0).toLocaleString("es-AR");
+function notify(msg){alert(msg)}
+function setBusy(v){working=v;document.querySelectorAll("button").forEach(b=>b.disabled=v)}
+function showModal(html){$("modalContent").innerHTML=html;$("modal").classList.remove("hidden")}
+$("closeModal").onclick=()=>$("modal").classList.add("hidden");
+async function verifyAdmin(){
+ const user=(await db.auth.getUser()).data.user;
+ if(!user){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");$("userEmail").textContent="";return false}
+ const {data:row,error}=await db.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
+ if(error||!row){await db.auth.signOut();$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");$("loginError").textContent="Esta cuenta no tiene permisos de administrador.";return false}
+ const {data:superRole,error:roleError}=await db.rpc("is_super_admin");
+ if(roleError){$("loginError").textContent="No se pudo verificar el nivel de administrador.";await db.auth.signOut();return false}
+ isSuperAdmin=superRole===true;
+ $("userEmail").textContent=user.email||"Administrador";
+ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
+ $("adminsNav").classList.toggle("hidden",!isSuperAdmin);
+ await loadDashboard();return true;
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginError").textContent="No se pudo iniciar sesión. Revisá el correo y la contraseña.";return}await verifyAdmin()});
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload()};
+db.auth.onAuthStateChange((_event,session)=>{if(!session){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden")}});
+$("navigation").addEventListener("click",e=>{const b=e.target.closest("button[data-section]");if(!b)return;openSection(b.dataset.section)});
+$("refreshBtn").onclick=()=>openSection(currentSection);
+async function loadDashboard(){
+ $("dashboard").classList.remove("hidden");$("sectionView").classList.add("hidden");currentSection="dashboard";
+ try{const {data,error}=await db.rpc("admin_dashboard_counts");if(error)throw error;
+ const vals=Object.entries(data||{});$("stats").innerHTML=vals.map(([k,v])=>'<div class="stat"><span>'+esc(labels[k]||k)+'</span><strong>'+esc(v)+'</strong></div>').join("")||'<div class="empty">No hay estadísticas disponibles.</div>';
+ }catch(e){$("stats").innerHTML='<div class="notice">No se pudieron cargar los totales. '+esc(e.message)+'</div>'}
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.section==="dashboard"));
+}
+async function openSection(section){
+ if(section==="admin_users"&&!isSuperAdmin){notify("Solo el administrador principal puede gestionar administradores.");return}
+ currentSection=section;$("dashboard").classList.add("hidden");$("sectionView").classList.remove("hidden");$("sectionTitle").textContent=labels[section]||section;$("sectionList").innerHTML='<div class="empty">Cargando...</div>';
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.section===section));
+ try{
+ let q;
+ switch(section){
+ case "admin_users": q=await db.rpc("admin_list_admins");break;
+ case "businesses": q=await db.from("businesses").select("*").order("created_at",{ascending:false}).limit(100);break;
+ case "association_applications":q=await db.from("association_applications").select("*").order("created_at",{ascending:false}).limit(100);break;
+ case "advertising_requests":q=await db.from("advertising_requests").select("*").order("created_at",{ascending:false}).limit(100);break;
+ case "commercial_subscriptions":q=await db.from("commercial_subscriptions").select("*,businesses(name,category),advertising_requests(advertiser_name,package_type)").order("created_at",{ascending:false}).limit(200);break;
+ case "community_posts":q=await db.from("community_posts").select("*").order("created_at",{ascending:false}).limit(100);break;
+ case "adoptions":q=await db.from("adoptions").select("*").order("created_at",{ascending:false}).limit(100);break;
+ case "content_reports":q=await db.from("content_reports").select("*").order("created_at",{ascending:false}).limit(100);break;
+ default:q=await db.from("lost_found_reports").select("*").order("created_at",{ascending:false}).limit(100);
+ }
+ if(q.error)throw q.error;renderItems(q.data||[]);
+ }catch(e){$("sectionList").innerHTML='<div class="empty">No se pudo cargar esta sección: '+esc(e.message)+'</div>'}
+}
+function titleFor(x){if(currentSection==="association_applications")return x.business_name||"Solicitud";if(currentSection==="commercial_subscriptions")return x.businesses?.name||x.advertising_requests?.advertiser_name||"Suscripción";if(currentSection==="content_reports")return "Denuncia: "+(x.content_type||"contenido");return x.advertiser_name||x.name||x.title||x.pet_name||x.email||x.body||"Registro"}
+function detailFor(x){
+ const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
+ return (fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
+}
+function buttonsFor(x){
+ const s=x.status;let h="";
+ const btn=(label,action,cls="")=>'<button class="btn '+cls+'" data-action="'+action+'" data-id="'+esc(x.id||x.user_id)+'">'+label+'</button>';
+ if(currentSection==="advertising_requests"&&s==="pending_review")h+=btn("Ver material","files")+btn("Aprobar material","approveAd","primary")+btn("Rechazar","rejectAd","danger");
+ if(currentSection==="association_applications"&&s==="pending_review")h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");
+ if(currentSection==="businesses"&&s==="pending")h+=btn("Aprobar","approveBusiness","primary")+btn("Rechazar","rejectBusiness","danger");
+ if(currentSection==="commercial_subscriptions"){
+  if(s!=="honorary"&&Number(x.pending_amount_ars??x.amount_ars??0)>0)h+=btn("Registrar pago","recordPayment","primary");
+  if(x.advertising_request_id&&(s==="active"||s==="honorary"))h+=btn("Publicar / reintentar","publish");
+  if(x.advertising_request_id)h+=btn(x.honorary_medal?"Retirar medalla":"Otorgar medalla","medal");
+ }
+ if(currentSection==="community_posts")h+=btn("Editar","editPost")+btn(x.is_visible?"Ocultar":"Habilitar","togglePost")+btn("Eliminar","deletePost","danger");
+ if(currentSection==="content_reports"&&s==="pending")h+=btn("Marcar revisada","resolveReport")+btn("Descartar","dismissReport");
+ if(currentSection==="admin_users"&&x.role==="admin")h+=btn("Quitar permisos","removeAdmin","danger");
+ return h;
+}
+function renderItems(rows){
+ if(!rows.length){$("sectionList").innerHTML='<div class="empty">No hay registros para mostrar.</div>';return}
+ $("sectionList").innerHTML=rows.map(x=>'<article class="item" data-record="'+esc(JSON.stringify(x))+'"><h3>'+esc(titleFor(x))+'</h3><div class="meta">'+detailFor(x)+'</div><div class="actions">'+buttonsFor(x)+'</div></article>').join("");
+ $("sectionList").querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const card=b.closest("[data-record]");const record=JSON.parse(card.dataset.record);runAction(b.dataset.action,record)}));
+ if(currentSection==="admin_users"&&isSuperAdmin){const add=document.createElement("button");add.className="btn primary";add.textContent="Agregar administrador";add.onclick=addAdmin;$("sectionList").prepend(add)}
+}
+async function runAction(action,x){
+ if(working)return;const id=x.id;
+ try{setBusy(true);
+ switch(action){
+ case "files":await openFiles(x);break;
+ case "approveAd":await db.rpc("admin_approve_advertising_request",{p_request_id:id});notify("Material aprobado. La solicitud queda pendiente de pago.");break;
+ case "rejectAd":await db.from("advertising_requests").update({status:"rejected"}).eq("id",id);notify("Solicitud rechazada.");break;
+ case "approveAssoc":await db.from("association_applications").update({status:"approved"}).eq("id",id);notify("Adhesión aprobada. Verificá la ficha del comercio y el plan.");break;
+ case "needsInfo":await db.from("association_applications").update({status:"needs_info"}).eq("id",id);notify("Solicitud marcada para pedir información.");break;
+ case "rejectAssoc":await db.from("association_applications").update({status:"rejected"}).eq("id",id);notify("Solicitud rechazada.");break;
+ case "approveBusiness":await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});notify("Comercio aprobado y plan gestionado por el sistema.");break;
+ case "rejectBusiness":await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});notify("Comercio rechazado.");break;
+ case "recordPayment":await recordPayment(x);break;
+ case "publish":await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:id}});notify("Publicación ejecutada o reintentada.");break;
+ case "medal":await db.rpc("admin_set_advertiser_honorary_medal",{p_request_id:x.advertising_request_id,p_awarded:!x.honorary_medal});notify(x.honorary_medal?"Medalla retirada.":"Medalla honorífica otorgada.");break;
+ case "togglePost":await db.from("community_posts").update({is_visible:!x.is_visible,updated_at:new Date().toISOString()}).eq("id",id);notify("Publicación actualizada.");break;
+ case "editPost":await editPost(x);break;
+ case "deletePost":if(confirm("¿Eliminar esta publicación?")){await db.from("community_posts").delete().eq("id",id);notify("Publicación eliminada.")}break;
+ case "resolveReport":await db.from("content_reports").update({status:"resolved"}).eq("id",id);notify("Denuncia marcada como revisada.");break;
+ case "dismissReport":await db.from("content_reports").update({status:"dismissed"}).eq("id",id);notify("Denuncia descartada.");break;
+ case "removeAdmin":if(confirm("¿Quitar permisos de administrador a "+x.email+"?")){await db.rpc("admin_remove_admin_by_email",{p_email:x.email});notify("Permisos eliminados.")}break;
+ }
+ }catch(e){notify("No se pudo completar la acción: "+(e.message||e))}
+ finally{setBusy(false);await openSection(currentSection)}
+}
+async function openFiles(x){
+ const files=Array.isArray(x.promo_files)?x.promo_files.filter(f=>f&&f.path):[];
+ if(!files.length&&x.flyer_path)files.push({path:x.flyer_path,name:"Flyer principal"});
+ if(!files.length){notify("No hay archivos adjuntos.");return}
+ let html="<h3>Material promocional privado</h3>";
+ for(const f of files){const {data,error}=await db.storage.from("advertiser-submissions").createSignedUrl(f.path,300);if(error)throw error;html+='<a class="filelink" target="_blank" rel="noopener" href="'+esc(data.signedUrl)+'">'+esc(f.name||f.path.split("/").pop())+" · Abrir archivo</a>"}
+ showModal(html);
+}
+async function recordPayment(x){
+ const val=prompt("Importe acreditado en pesos (ARS):",String(x.pending_amount_ars??x.amount_ars??0));if(val===null)return;
+ const amount=Number(val);if(!Number.isInteger(amount)||amount<=0)throw new Error("Ingresá un importe válido.");
+ const {error}=await db.rpc("admin_record_commercial_payment",{p_subscription_id:x.id,p_amount_ars:amount,p_provider:"manual",p_provider_payment_id:null,p_metadata:{source:"web_admin_panel"}});
+ if(error)throw error;
+ if(x.advertising_request_id){try{const result=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:x.id}});if(result.error)throw result.error;notify("Pago registrado y publicación solicitada.")}catch(e){notify("Pago registrado. La publicación quedó pendiente; usá Publicar / reintentar. "+e.message)}}
+ else notify("Pago registrado. El plan se renovó/reactivó.");
+}
+async function editPost(x){const value=prompt("Editar publicación:",x.body||"");if(value===null)return;if(value.trim().length<5)throw new Error("El texto debe tener al menos 5 caracteres.");const {error}=await db.from("community_posts").update({body:value.trim(),updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;notify("Publicación editada.")}
+async function addAdmin(){const email=prompt("Correo de un usuario ya registrado:");if(!email)return;try{const {error}=await db.rpc("admin_add_admin_by_email",{p_email:email.trim()});if(error)throw error;notify("Administrador agregado.");await openSection("admin_users")}catch(e){notify("No se pudo agregar: "+e.message)}}
+(async()=>{const {data}=await db.auth.getSession();if(data.session)await verifyAdmin()})();
+</script></body></html>
