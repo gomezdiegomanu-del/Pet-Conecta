@@ -120,6 +120,7 @@ function renderPlans(){
   const isAdvertiser = selectedCategory === "anunciante_local" || selectedCategory === "anunciante_nacional";
   document.getElementById("solicitud").hidden = isAdvertiser;
   document.getElementById("transferSection").hidden = isAdvertiser;
+  if (!isAdvertiser) document.getElementById("advertiserRequest").hidden = true;
   if (isAdvertiser) {
     selectedPlan = null;
   }
@@ -148,6 +149,7 @@ function renderPlans(){
         document.getElementById("adAmount").value=plan.price+" por mes";
         document.getElementById("advertiserRequest").dataset.packageType=plan.code.replace("ad_","");
         document.getElementById("advertiserRequest").dataset.amount=String(amount);
+        document.getElementById("advertiserRequest").hidden=false;
         document.getElementById("advertiserRequest").scrollIntoView({behavior:"smooth",block:"start"});
         return;
       }
