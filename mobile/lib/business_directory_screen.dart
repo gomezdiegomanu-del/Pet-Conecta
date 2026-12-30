@@ -183,9 +183,9 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
     final prefix = category == 'pet_shop' ? 'petshop' : category == 'veterinary' ? 'vet' : 'service';
     final plans = <String, String>{
       '${prefix}_presencia': 'Presencia · Gratis',
-      '${prefix}_destacado': 'Destacado · $ 9.900 por mes',
-      '${prefix}_premium': 'Premium · $ 19.900 por mes',
-      if (prefix != 'service') '${prefix}_multisucursal': 'Multisucursal · $ 34.900 por mes',
+      '${prefix}_destacado': 'Destacado · \$ 9.900 por mes',
+      '${prefix}_premium': 'Premium · \$ 19.900 por mes',
+      if (prefix != 'service') '${prefix}_multisucursal': 'Multisucursal · \$ 34.900 por mes',
     };
     final currentSubscription = _subscriptionByBusiness[business['id'].toString()];
     String selected = currentSubscription?['pending_plan_code']?.toString() ?? currentSubscription?['plan_code']?.toString() ?? plans.keys.first;
