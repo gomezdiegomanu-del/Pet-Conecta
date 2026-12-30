@@ -330,8 +330,8 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
         await _editBusinessPromotion(business);
       } else if (action.startsWith('edit:')) {
         final id = action.substring(5);
-        final selected = promotions.where((p) => p['id'].toString() == id).firstOrNull;
-        if (selected != null) await _editBusinessPromotion(business, selected);
+        final matches = promotions.where((p) => p['id'].toString() == id).toList();
+        if (matches.isNotEmpty) await _editBusinessPromotion(business, matches.first);
       } else if (action.startsWith('delete:')) {
         final id = action.substring(7);
         final confirm = await showDialog<bool>(
@@ -997,11 +997,27 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
     ].where((v) => v != null && v.toString().trim().isNotEmpty).join(', ');
     final uri = Uri.https(
         'www.google.com', '/maps/search/', {'api': '1', 'query': place});
+    await _recordBusinessEvent(b, 'directions');
     try {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       _message('No se pudo abrir el mapa.');
     }
+  }
+
+  Future<void> _openBusinessWebsite(Map<String, dynamic> b) async {
+    final raw = b['website']?.toString() ?? '';
+    final uri = Uri.tryParse(raw.startsWith('http') ? raw : 'https://$raw');
+    if (uri == null) return;
+    await _recordBusinessEvent(b, 'website_click');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _callBusiness(Map<String, dynamic> b) async {
+    final number = (b['phone'] ?? '').toString().trim();
+    if (number.isEmpty) return;
+    await _recordBusinessEvent(b, 'phone_click');
+    await launchUrl(Uri(scheme: 'tel', path: number));
   }
 
   Future<void> _whatsapp(Map<String, dynamic> b) async {
@@ -1012,6 +1028,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       _message('Este establecimiento no publicó un WhatsApp.');
       return;
     }
+    await _recordBusinessEvent(b, 'whatsapp_click');
     final uri = Uri.https('wa.me', '/$number',
         {'text': 'Hola, te contacto desde PET CONECTA por ${b['name']}.'});
     try {
@@ -1119,6 +1136,12 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.bold,
                                                 color: _businessGreen))),
+                                    if (_businessPlanBadge(b) != null)
+                                      Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        backgroundColor: _businessMint,
+                                        label: Text(_businessPlanBadge(b)!, style: const TextStyle(color: _businessGreen, fontWeight: FontWeight.bold)),
+                                      ),
                                     if (own) ...[
                                     Chip(label: Text(_statusLabel(b['status']))),
                                     if (_subscriptionByBusiness[b['id'].toString()] != null)
@@ -1160,6 +1183,22 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                         padding: const EdgeInsets.only(top: 5),
                                         child: Text(
                                             'Horarios: ${b['opening_hours']}')),
+                                  final businessPromotions = _promotionsByBusiness[b['id'].toString()] ?? [];
+                                  if (businessPromotions.isNotEmpty)
+                                    Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(top: 10),
+                                      padding: const EdgeInsets.all(11),
+                                      decoration: BoxDecoration(color: _businessMint, borderRadius: BorderRadius.circular(12)),
+                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                        const Text('PROMOCIONES', style: TextStyle(fontWeight: FontWeight.bold, color: _businessGreen)),
+                                        const SizedBox(height: 5),
+                                        ...businessPromotions.map((p) => Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text('• ${p['title'] ?? ''}${(p['description'] ?? '').toString().isEmpty ? '' : ': ${p['description']}'}'),
+                                        )),
+                                      ]),
+                                    ),
                                   const SizedBox(height: 10),
                                   Wrap(spacing: 8, runSpacing: 6, children: [
                                     if (approved &&
@@ -1184,6 +1223,16 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                           onPressed: () => _whatsapp(b),
                                           icon: const Icon(Icons.chat),
                                           label: const Text('WhatsApp')),
+                                    if (approved && (b['phone'] ?? '').toString().isNotEmpty)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _callBusiness(b),
+                                          icon: const Icon(Icons.phone_outlined),
+                                          label: const Text('Llamar')),
+                                    if (approved && (b['website'] ?? '').toString().isNotEmpty)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _openBusinessWebsite(b),
+                                          icon: const Icon(Icons.language),
+                                          label: const Text('Sitio web')),
                                     if (approved)
                                       OutlinedButton.icon(
                                           onPressed: () => _openMap(b),
@@ -1197,6 +1246,16 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                           contentId: b['id'].toString(),
                                           contentLabel: 'este establecimiento',
                                           onBlocked: () { _load(); }),
+                                    if (own && approved && _promotionLimit(b) > 0)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _manageBusinessPromotions(b),
+                                          icon: const Icon(Icons.local_offer_outlined),
+                                          label: const Text('Promociones')),
+                                    if (own && approved && _businessPlanRank(_subscriptionByBusiness[b['id'].toString()]) > 1)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _showBusinessAnalytics(b),
+                                          icon: const Icon(Icons.analytics_outlined),
+                                          label: const Text('Estadísticas')),
                                     if (own && approved)
                                       OutlinedButton.icon(
                                           onPressed: () => _changePlan(b),
