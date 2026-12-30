@@ -45,10 +45,10 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
       <div class="field"><label for="adProvince">Provincia</label><input id="adProvince" name="province" maxlength="100"></div>
       <div class="field"><label for="adType">Tipo de auspicio *</label><input id="adType" readonly></div>
       <div class="field"><label for="adAmount">Monto según tarifa publicada *</label><input id="adAmount" readonly></div>
-      <div class="field"><label for="adTitle">Título de la publicidad *</label><input id="adTitle" name="ad_title" required maxlength="120" placeholder="Nombre de la campaña o promoción"></div>
+      <div class="field"><label for="adTitle">Título de la publicidad *</label><input id="adTitle" name="ad_title" required maxlength="80" minlength="3" placeholder="Nombre de la campaña o promoción"></div>
       <div class="field"><label for="adWhatsapp">WhatsApp comercial</label><input id="adWhatsapp" name="whatsapp" maxlength="40" placeholder="Código de país y número"></div>
       <div class="field full"><label for="adWebsite">Sitio web o enlace comercial</label><input id="adWebsite" name="website_url" type="url" maxlength="500" placeholder="https://"></div>
-      <div class="field full"><label for="adDescription">Texto de la publicidad *</label><textarea id="adDescription" name="ad_description" rows="4" maxlength="1500" required placeholder="Describí tu negocio, producto, servicio u oferta."></textarea></div>
+      <div class="field full"><label for="adDescription">Texto de la publicidad *</label><textarea id="adDescription" name="ad_description" rows="4" maxlength="300" required placeholder="Describí tu negocio, producto, servicio u oferta (máximo 300 caracteres)."></textarea></div>
       <div class="field full"><label for="adFlyer">Flyer principal y archivos promocionales *</label><input id="adFlyer" name="flyer" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4" multiple required><small>Hasta 8 archivos. Se requiere al menos una imagen JPG, PNG o WEBP. También podés adjuntar PDF o video MP4. Máximo 50 MB por archivo. Todo queda privado hasta que PET CONECTA lo apruebe y confirme el pago.</small></div>
       <div class="field full"><label for="adNotes">Comentario (opcional)</label><textarea id="adNotes" name="notes" rows="3" maxlength="1000" placeholder="Podés indicar algún detalle sobre la campaña."></textarea></div>
     </div>
@@ -181,6 +181,8 @@ document.getElementById("advertisingForm").addEventListener("submit",async(event
   const allowedTypes=["image/jpeg","image/png","image/webp","application/pdf","video/mp4"];
   if(!files.some(file=>["image/jpeg","image/png","image/webp"].includes(file.type))){status.textContent="Adjuntá al menos una imagen JPG, PNG o WEBP como flyer principal.";status.className="status-msg error";return;}
   if(files.some(file=>!allowedTypes.includes(file.type))){status.textContent="Hay un archivo con formato no permitido. Usá JPG, PNG, WEBP, PDF o MP4.";status.className="status-msg error";return;}
+  const website=form.elements["website_url"].value.trim();
+  if(website && !website.startsWith("https://")){status.textContent="El enlace comercial debe comenzar con https://.";status.className="status-msg error";return;}
   if(files.some(file=>file.size>50*1024*1024)){status.textContent="Cada archivo debe pesar como máximo 50 MB.";status.className="status-msg error";return;}
   button.disabled=true;button.textContent="Enviando...";status.textContent="Subiendo los archivos en forma privada y registrando la solicitud...";status.className="status-msg";
   const extByType={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"};
