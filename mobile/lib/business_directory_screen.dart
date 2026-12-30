@@ -25,6 +25,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
   final _search = TextEditingController();
   List<Map<String, dynamic>> _businesses = [];
   final Map<String, List<Map<String, dynamic>>> _servicesByBusiness = {};
+  final Map<String, Map<String, dynamic>> _subscriptionByBusiness = {};
   bool _loading = true;
   String? _error;
 
@@ -97,6 +98,21 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
           .toList();
       final ids = businessRows.map((b) => b['id'].toString()).toList();
       final grouped = <String, List<Map<String, dynamic>>>{};
+      final subscriptions = <String, Map<String, dynamic>>{};
+      if (ids.isNotEmpty) {
+        try {
+          final subscriptionRows = await _db
+              .from('commercial_subscriptions')
+              .select('business_id,plan_code,status,due_on,amount_ars')
+              .inFilter('business_id', ids);
+          for (final row in subscriptionRows) {
+            final item = Map<String, dynamic>.from(row);
+            subscriptions[item['business_id'].toString()] = item;
+          }
+        } catch (_) {
+          // El directorio sigue disponible si no hay una suscripción creada.
+        }
+      }
 
       // Los servicios son complementarios: si falla su consulta, el
       // directorio principal igualmente debe mostrarse.
@@ -125,6 +141,9 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
         _servicesByBusiness
           ..clear()
           ..addAll(grouped);
+        _subscriptionByBusiness
+          ..clear()
+          ..addAll(subscriptions);
         _loading = false;
         _error = null;
       });
@@ -157,6 +176,55 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
               b['services'],
             ].whereType<Object>().join(' ').toLowerCase().contains(q))
         .toList();
+  }
+
+  Future<void> _changePlan(Map<String, dynamic> business) async {
+    final category = business['category']?.toString() ?? '';
+    final prefix = category == 'pet_shop' ? 'petshop' : category == 'veterinary' ? 'vet' : 'service';
+    final plans = <String, String>{
+      '${prefix}_presencia': 'Presencia · Gratis',
+      '${prefix}_destacado': 'Destacado · $ 9.900 por mes',
+      '${prefix}_premium': 'Premium · $ 19.900 por mes',
+      if (prefix != 'service') '${prefix}_multisucursal': 'Multisucursal · $ 34.900 por mes',
+    };
+    String selected = _subscriptionByBusiness[business['id'].toString()]?['plan_code']?.toString() ?? plans.keys.first;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Elegir plan comercial'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Podés cambiar de plan cuando quieras. Los planes pagos se habilitan al acreditarse el pago; Presencia se activa inmediatamente.'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: plans.containsKey(selected) ? selected : plans.keys.first,
+                items: plans.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                onChanged: (v) { if (v != null) refresh(() => selected = v); },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, selected), child: const Text('Confirmar plan')),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    try {
+      await _db.rpc('request_business_plan_change', params: {
+        'p_business_id': business['id'],
+        'p_plan_code': chosen,
+      });
+      _message(chosen.endsWith('_presencia')
+          ? 'Plan Presencia activado.'
+          : 'Solicitud de cambio registrada. El plan pago se habilitará al acreditarse el pago.');
+      await _load();
+    } catch (e) {
+      _message('No se pudo cambiar el plan: $e');
+    }
   }
 
   Future<void> _edit({Map<String, dynamic>? business}) async {
@@ -818,10 +886,11 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.bold,
                                                 color: _businessGreen))),
-                                    if (own)
-                                      Chip(
-                                          label:
-                                              Text(_statusLabel(b['status'])))
+                                    if (own) ...[
+                                    Chip(label: Text(_statusLabel(b['status']))),
+                                    if (_subscriptionByBusiness[b['id'].toString()] != null)
+                                      Chip(label: Text(_planStatusLabel(_subscriptionByBusiness[b['id'].toString()]!))),
+                                  ]
                                   ]),
                                   if ((b['description'] ?? '')
                                       .toString()
@@ -895,6 +964,11 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
                                           contentId: b['id'].toString(),
                                           contentLabel: 'este establecimiento',
                                           onBlocked: () { _load(); }),
+                                    if (own && approved)
+                                      OutlinedButton.icon(
+                                          onPressed: () => _changePlan(b),
+                                          icon: const Icon(Icons.workspace_premium_outlined),
+                                          label: const Text('Cambiar plan')),
                                     if (own)
                                       TextButton.icon(
                                           onPressed: () => _edit(business: b),
@@ -931,6 +1005,20 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
 
   String? _nullIfEmpty(String value) =>
       value.trim().isEmpty ? null : value.trim();
+  String _planStatusLabel(Map<String, dynamic> sub) {
+    final status = sub['status']?.toString() ?? 'pending_payment';
+    final plan = sub['plan_code']?.toString() ?? 'Plan';
+    final due = sub['due_on']?.toString();
+    final label = switch (status) {
+      'active' => 'Activo',
+      'honorary' => 'Honorífico',
+      'blocked' => 'Bloqueado por falta de pago',
+      'pending_payment' => 'Pendiente de pago',
+      _ => status,
+    };
+    return '${plan.replaceAll('_', ' ')} · $label${due == null ? '' : ' · vence $due'}';
+  }
+
   String _statusLabel(dynamic status) => switch (status?.toString()) {
         'approved' => 'Aprobado',
         'rejected' => 'Requiere cambios',
