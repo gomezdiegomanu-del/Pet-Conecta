@@ -81,9 +81,10 @@ async function openSection(section){
 }
 function titleFor(x){if(currentSection==="association_applications")return x.business_name||"Solicitud";if(currentSection==="commercial_subscriptions")return x.businesses?.name||x.advertising_requests?.advertiser_name||"Suscripción";if(currentSection==="content_reports")return "Denuncia: "+(x.content_type||"contenido");return x.advertiser_name||x.name||x.title||x.pet_name||x.email||x.body||"Registro"}
 function detailFor(x){
- const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
+ const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","receipt_path","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
  let html=(fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
  if(currentSection==="advertising_requests") html+='<div class="notice"><b>Comprobante de pago:</b> esta solicitud no admite adjuntar comprobantes. En esta etapa solo se revisa el material; el pago se controla en “Planes y pagos” cuando exista una suscripción.</div>';
+ if(currentSection==="association_applications") html+=x.receipt_path?'<div class="notice"><b>Comprobante:</b> archivo adjunto disponible para revisión.</div>':'<div class="notice"><b>Comprobante:</b> esta solicitud no tiene ningún archivo de comprobante adjunto. No registres ni des por acreditado el pago sin verificarlo por otro medio.</div>';
  if(currentSection==="commercial_subscriptions") { const ps=Array.isArray(x.commercial_payments)?x.commercial_payments:[]; html+='<div><b>Historial de pagos:</b> '+(ps.length?ps.map(p=>esc(p.status)+" · "+money(p.amount_ars)+" · "+esc(p.provider)+" · "+esc(p.paid_at||p.created_at)).join(" | "):"Sin pagos registrados")+"</div>"; }
  return html;
 }
@@ -91,7 +92,7 @@ function buttonsFor(x){
  const s=x.status;let h="";
  const btn=(label,action,cls="")=>'<button class="btn '+cls+'" data-action="'+action+'" data-id="'+esc(x.id||x.user_id)+'">'+label+'</button>';
  if(currentSection==="advertising_requests"&&s==="pending_review")h+=btn("Ver material","files")+btn("Aprobar material","approveAd","primary")+btn("Rechazar","rejectAd","danger");
- if(currentSection==="association_applications"&&s==="pending_review")h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");
+ if(currentSection==="association_applications"&&s==="pending_review"){if(x.receipt_path)h+=btn("Ver comprobante","receipt");h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");}
  if(currentSection==="businesses"&&s==="pending")h+=btn("Aprobar","approveBusiness","primary")+btn("Rechazar","rejectBusiness","danger");
  if(currentSection==="commercial_subscriptions"){
   if(s!=="honorary"&&Number(x.pending_amount_ars??x.amount_ars??0)>0)h+=btn("Registrar pago","recordPayment","primary");
@@ -114,6 +115,7 @@ async function runAction(action,x){
  try{setBusy(true);
  switch(action){
  case "files":await openFiles(x);break;
+ case "receipt":await openAssociationReceipt(x);break;
  case "approveAd":{const {error}=await db.rpc("admin_approve_advertising_request",{p_request_id:id});if(error)throw error;notify("Material aprobado. La solicitud queda pendiente de pago.");break;}
  case "rejectAd":{const {error}=await db.from("advertising_requests").update({status:"rejected"}).eq("id",id);if(error)throw error;notify("Solicitud rechazada.");break;}
  case "approveAssoc":throw new Error("La aprobación de adhesiones debe realizarse desde el módulo de Comercios para vincular la ficha y activar correctamente el plan. Esta acción directa fue deshabilitada.");
@@ -133,6 +135,12 @@ async function runAction(action,x){
  }
  }catch(e){notify("No se pudo completar la acción: "+(e.message||e))}
  finally{setBusy(false);await openSection(currentSection)}
+}
+async function openAssociationReceipt(x){
+ if(!x.receipt_path){notify("Esta solicitud no tiene comprobante adjunto.");return}
+ const {data,error}=await db.storage.from("association-receipts").createSignedUrl(x.receipt_path,300);
+ if(error)throw error;
+ showModal('<h3>Comprobante de pago</h3><p class="muted">Enlace privado válido durante 5 minutos.</p><a class="filelink" target="_blank" rel="noopener" href="'+esc(data.signedUrl)+'">Abrir comprobante</a>');
 }
 async function openFiles(x){
  const files=Array.isArray(x.promo_files)?x.promo_files.filter(f=>f&&f.path):[];
