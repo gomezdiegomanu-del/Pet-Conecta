@@ -1174,9 +1174,12 @@ class _AdminScreenState extends State<AdminScreen> {
           title: const Text('Material promocional del auspiciante'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: signedFiles.map((file) => ListTile(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 400),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: signedFiles.map((file) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.attach_file, color: _green),
                 title: Text(file['name']!, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -1185,7 +1188,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   Uri.parse(file['url']!),
                   mode: LaunchMode.externalApplication,
                 ),
-              )).toList(),
+                  )).toList(),
+                ),
+              ),
             ),
           ),
           actions: [
