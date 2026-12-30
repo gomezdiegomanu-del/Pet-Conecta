@@ -37,10 +37,10 @@ Deno.serve(async(req:Request)=>{
    const mpToken=Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
    if(!mpToken)return Response.json({ok:false,brevo:{configured:true,valid:null},mercado_pago:{configured:false,valid:false}},{status:503,headers:cors});
    const [brevoCheck,mpCheck]=await Promise.all([
-    fetch("https://api.brevo.com/v3/account",{headers:{"api-key":brevoKey,"accept":"application/json"}})
-      .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.ok,status:r.status,message:String(d.message??d.code??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"})),
-    fetch("https://api.mercadopago.com/users/me",{headers:{Authorization:"Bearer "+mpToken}})
-      .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.ok,status:r.status,message:String(d.message??d.error??d.cause?.[0]?.description??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"}))
+    fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":brevoKey,"Content-Type":"application/json","accept":"application/json"},body:JSON.stringify({to:[]})})
+      .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.status===400||r.status===422,status:r.status,message:String(d.message??d.code??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"})),
+    fetch("https://api.mercadopago.com/checkout/preferences",{method:"POST",headers:{Authorization:"Bearer "+mpToken,"Content-Type":"application/json"},body:JSON.stringify({items:[]})})
+      .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.status===400||r.status===422,status:r.status,message:String(d.message??d.error??d.cause?.[0]?.description??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"}))
    ]);
    return Response.json({ok:brevoCheck.valid&&mpCheck.valid,brevo:brevoCheck,mercado_pago:mpCheck},{status:brevoCheck.valid&&mpCheck.valid?200:502,headers:cors});
   }
