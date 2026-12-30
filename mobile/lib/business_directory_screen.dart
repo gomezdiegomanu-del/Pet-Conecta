@@ -95,7 +95,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       final rows = await _db
           .from('businesses')
           .select(
-            'id,owner_id,name,category,description,email,phone,whatsapp,address,city,province,locality,instagram,website,opening_hours,services,matricula,matricula_consejo,matricula_provincia,status,created_at',
+            'id,owner_id,parent_business_id,name,category,description,email,phone,whatsapp,address,city,province,locality,instagram,website,opening_hours,services,matricula,matricula_consejo,matricula_provincia,status,created_at',
           )
           .inFilter('category', _categories)
           .order('name');
@@ -403,6 +403,116 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
     title.dispose();
     description.dispose();
     days.dispose();
+  }
+
+  bool _hasMultiBranchPlan(Map<String, dynamic> business) {
+    final sub = _subscriptionByBusiness[business['id'].toString()];
+    return sub != null && sub['status'] == 'active' &&
+        (sub['plan_code']?.toString() ?? '').endsWith('_multisucursal');
+  }
+
+  Future<void> _manageBusinessBranches(Map<String, dynamic> business) async {
+    try {
+      final rows = await _db.from('businesses')
+          .select('id,name,address,locality,city,province,status')
+          .eq('parent_business_id', business['id'])
+          .order('name');
+      final branches = List<Map<String, dynamic>>.from(rows);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Sucursales · ${business['name']}'),
+          content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('El plan Multisucursal permite hasta 3 sucursales adicionales. Cada sucursal nueva queda pendiente de aprobación administrativa.'),
+              if (branches.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Todavía no registraste sucursales.')),
+              ...branches.map((branch) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(branch['name']?.toString() ?? 'Sucursal'),
+                subtitle: Text('${branch['locality'] ?? branch['city'] ?? ''} · ${_statusLabel(branch['status'])}'),
+              )),
+              Text('${branches.length} de 3 sucursales registradas.', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+            FilledButton.icon(
+              onPressed: branches.length >= 3 ? null : () => Navigator.pop(ctx, 'new'),
+              icon: const Icon(Icons.add_business),
+              label: const Text('Agregar sucursal'),
+            ),
+          ],
+        ),
+      ).then((result) async {
+        if (result == 'new' && mounted) await _addBusinessBranch(business);
+      });
+    } catch (e) {
+      _message('No se pudieron cargar las sucursales: $e');
+    }
+  }
+
+  Future<void> _addBusinessBranch(Map<String, dynamic> business) async {
+    final name = TextEditingController();
+    final address = TextEditingController();
+    final locality = TextEditingController();
+    final city = TextEditingController();
+    final province = TextEditingController();
+    final phone = TextEditingController();
+    final whatsapp = TextEditingController();
+    final email = TextEditingController();
+    final website = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final data = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nueva sucursal'),
+        content: SizedBox(width: 480, child: SingleChildScrollView(child: Form(
+          key: formKey,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _field(name, 'Nombre de la sucursal', required: true),
+            _field(address, 'Dirección'),
+            _field(locality, 'Localidad'),
+            _field(city, 'Ciudad'),
+            _field(province, 'Provincia'),
+            _field(phone, 'Teléfono', keyboard: TextInputType.phone),
+            _field(whatsapp, 'WhatsApp', keyboard: TextInputType.phone),
+            _field(email, 'Correo electrónico', keyboard: TextInputType.emailAddress),
+            _field(website, 'Sitio web'),
+          ]),
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+          }, child: const Text('Registrar')),
+        ],
+      ),
+    );
+    if (data == true) {
+      try {
+        await _db.rpc('create_business_branch', params: {
+          'p_parent_business_id': business['id'],
+          'p_branch_name': name.text.trim(),
+          'p_address': _nullIfEmpty(address.text) ,
+          'p_locality': _nullIfEmpty(locality.text),
+          'p_city': _nullIfEmpty(city.text),
+          'p_province': _nullIfEmpty(province.text),
+          'p_phone': _nullIfEmpty(phone.text),
+          'p_whatsapp': _nullIfEmpty(whatsapp.text),
+          'p_email': _nullIfEmpty(email.text),
+          'p_website': _nullIfEmpty(website.text),
+        });
+        _message('Sucursal registrada. Quedó pendiente de aprobación.');
+        await _load();
+      } catch (e) {
+        _message('No se pudo registrar la sucursal: $e');
+      }
+    }
+    for (final c in [name,address,locality,city,province,phone,whatsapp,email,website]) {
+      c.dispose();
+    }
   }
 
   Future<void> _changePlan(Map<String, dynamic> business) async {
@@ -1253,6 +1363,11 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                           contentId: b['id'].toString(),
                                           contentLabel: 'este establecimiento',
                                           onBlocked: () { _load(); }),
+                                    if (own && approved && b['parent_business_id'] == null && _hasMultiBranchPlan(b))
+                                      OutlinedButton.icon(
+                                          onPressed: () => _manageBusinessBranches(b),
+                                          icon: const Icon(Icons.store_mall_directory_outlined),
+                                          label: const Text('Sucursales')),
                                     if (own && approved && _promotionLimit(b) > 0)
                                       OutlinedButton.icon(
                                           onPressed: () => _manageBusinessPromotions(b),
@@ -1263,7 +1378,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                           onPressed: () => _showBusinessAnalytics(b),
                                           icon: const Icon(Icons.analytics_outlined),
                                           label: const Text('Estadísticas')),
-                                    if (own && approved)
+                                    if (own && approved && b['parent_business_id'] == null)
                                       OutlinedButton.icon(
                                           onPressed: () => _changePlan(b),
                                           icon: const Icon(Icons.workspace_premium_outlined),
