@@ -1077,11 +1077,36 @@ class _AdminScreenState extends State<AdminScreen> {
         'p_provider_payment_id': null,
         'p_metadata': {'source': 'admin_panel'},
       });
-      _message('Pago registrado. El plan fue renovado y reactivado automáticamente.');
+      if (item['advertising_request_id'] != null) {
+        try {
+          await _db.functions.invoke('publish-advertiser-campaign',
+              body: {'subscription_id': item['id']});
+          _message('Pago registrado y campaña publicada automáticamente.');
+        } catch (publishError) {
+          _message('Pago registrado. La publicación quedó pendiente; podés reintentar desde Administración. $publishError');
+        }
+      } else {
+        _message('Pago registrado. El plan fue renovado y reactivado automáticamente.');
+      }
       await _openSection('commercial_subscriptions');
     } catch (e) {
       if (mounted) setState(() => _working = false);
       _message('No se pudo registrar el pago: $e');
+    }
+  }
+
+  Future<void> _publishAdvertiserCampaign(Map<String, dynamic> item) async {
+    final subscriptionId = item['id']?.toString();
+    if (subscriptionId == null) return;
+    setState(() => _working = true);
+    try {
+      await _db.functions.invoke('publish-advertiser-campaign',
+          body: {'subscription_id': subscriptionId});
+      _message('Campaña publicada o ya activa.');
+      await _openSection('commercial_subscriptions');
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo publicar la campaña: $e');
     }
   }
 
@@ -1095,9 +1120,17 @@ class _AdminScreenState extends State<AdminScreen> {
         'p_request_id': request,
         'p_awarded': awarded,
       });
-      _message(awarded
-          ? 'Medalla Honorífica otorgada. El auspiciante conserva su plan sin pagar.'
-          : 'Medalla Honorífica retirada. Se aplicará el estado de pago correspondiente.');
+      if (awarded) {
+        try {
+          await _db.functions.invoke('publish-advertiser-campaign',
+              body: {'subscription_id': item['id']});
+          _message('Medalla Honorífica otorgada y campaña publicada automáticamente.');
+        } catch (_) {
+          _message('Medalla Honorífica otorgada. La publicación se completará cuando el material esté aprobado.');
+        }
+      } else {
+        _message('Medalla Honorífica retirada. Se aplicará el estado de pago correspondiente.');
+      }
       await _openSection('commercial_subscriptions');
     } catch (e) {
       if (mounted) setState(() => _working = false);
@@ -1175,9 +1208,19 @@ class _AdminScreenState extends State<AdminScreen> {
     setState(() => _working = true);
     try {
       if (status == 'approved') {
-        await _db.rpc('admin_approve_advertising_request',
+        final subscriptionId = await _db.rpc('admin_approve_advertising_request',
             params: {'p_request_id': id});
-        _message('Material aprobado. La solicitud quedó pendiente de pago.');
+        if (item['honorary_medal'] == true && subscriptionId != null) {
+          try {
+            await _db.functions.invoke('publish-advertiser-campaign',
+                body: {'subscription_id': subscriptionId});
+            _message('Material aprobado y campaña honorífica publicada.');
+          } catch (_) {
+            _message('Material aprobado. La campaña honorífica quedó pendiente de publicación.');
+          }
+        } else {
+          _message('Material aprobado. La solicitud quedó pendiente de pago.');
+        }
       } else {
         await _db.from('advertising_requests')
             .update({'status': status}).eq('id', id);
@@ -1730,6 +1773,13 @@ class _AdminScreenState extends State<AdminScreen> {
                                   onPressed: _working ? null : () => _createCommercialPaymentLink(item),
                                   icon: const Icon(Icons.link),
                                   label: const Text('Generar enlace de pago'),
+                                ),
+                              if (item['advertising_request_id'] != null &&
+                                  (item['status'] == 'active' || item['status'] == 'honorary'))
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _publishAdvertiserCampaign(item),
+                                  icon: const Icon(Icons.publish_outlined),
+                                  label: const Text('Publicar / reintentar'),
                                 ),
                               if (item['advertising_request_id'] != null)
                                 TextButton.icon(
