@@ -20,7 +20,7 @@ class BusinessDirectoryScreen extends StatefulWidget {
       _BusinessDirectoryScreenState();
 }
 
-class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
+class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with WidgetsBindingObserver {
   final _db = Supabase.instance.client;
   final _search = TextEditingController();
   List<Map<String, dynamic>> _businesses = [];
@@ -52,11 +52,18 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
     super.dispose();
   }
