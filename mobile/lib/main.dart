@@ -648,7 +648,26 @@ class _HomeShellState extends State<HomeShell> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const HomeAdvertisingCarousel(),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final uri = Uri.parse('https://gomezdiegomanu-del.github.io/Pet-Conecta/asociarse.html#auspiciantes');
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              icon: const Icon(Icons.campaign_outlined, size: 16),
+              label: const Text('Auspiciantes'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: forest,
+                side: const BorderSide(color: mint),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           const PublicAnnouncements(),
           const SizedBox(height: 10),
           Row(
