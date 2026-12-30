@@ -104,9 +104,10 @@ function buttonsFor(x){
  if(currentSection==="admin_users"&&x.role==="admin")h+=btn("Quitar permisos","removeAdmin","danger");
  return h;
 }
-function supportsPublicationFilters(){return ["advertising_requests","association_applications","businesses","community_posts","adoptions","lost_found_reports"].includes(currentSection)}
+function supportsPublicationFilters(){return ["advertising_requests","association_applications","businesses","community_posts","adoptions","lost_found_reports","commercial_subscriptions"].includes(currentSection)}
 function recordGroup(x){
  const s=String(x.status||"").toLowerCase();
+ if(currentSection==="commercial_subscriptions")return ["active","honorary"].includes(s)?"approved":(["pending","pending_payment","pending_review","blocked","expired","past_due"].includes(s)?"pending":"other");
  if(currentSection==="community_posts")return x.is_visible?"approved":"pending";
  if(currentSection==="advertising_requests")return s==="published"?"approved":(["pending_review","approved","pending_payment","needs_info"].includes(s)?"pending":"other");
  if(currentSection==="businesses")return s==="approved"?"approved":(["pending","pending_review","needs_info"].includes(s)?"pending":"other");
@@ -119,14 +120,21 @@ function renderFilteredItems(){
  $("sectionFilters").classList.toggle("hidden",!enabled);
  if(!enabled){renderItems(currentRows);return}
  const pending=currentRows.filter(x=>recordGroup(x)==="pending"),approved=currentRows.filter(x=>recordGroup(x)==="approved");
+ if(currentSection==="commercial_subscriptions"){
+  const medals=currentRows.filter(x=>x.honorary_medal===true);
+  const options=[["pending","Nuevos / pendientes",pending.length],["approved","Aprobados / activos",approved.length],["medals","Medalla honorífica",medals.length],["all","Todos",currentRows.length]];
+  $("sectionFilters").innerHTML=options.map(([key,label,count])=>'<button class="btn '+(currentFilter===key?"active":"")+'" data-filter="'+key+'">'+label+' <span class="filter-count">'+count+'</span></button>').join("");
+  $("sectionFilters").querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;renderFilteredItems()});
+  renderItems(currentFilter==="pending"?pending:currentFilter==="approved"?approved:currentFilter==="medals"?medals:currentRows);return;
+ }
  const options=[["pending","Nuevas / pendientes",pending.length],["approved","Aprobadas / publicadas",approved.length],["all","Todas",currentRows.length]];
  $("sectionFilters").innerHTML=options.map(([key,label,count])=>'<button class="btn '+(currentFilter===key?"active":"")+'" data-filter="'+key+'">'+label+' <span class="filter-count">'+count+'</span></button>').join("");
  $("sectionFilters").querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{currentFilter=b.dataset.filter;renderFilteredItems()});
  renderItems(currentFilter==="pending"?pending:currentFilter==="approved"?approved:currentRows);
 }
 function renderItems(rows){
- if(!rows.length){$("sectionList").innerHTML='<div class="empty">'+(supportsPublicationFilters()?(currentFilter==="pending"?"No hay publicaciones nuevas o pendientes.":currentFilter==="approved"?"No hay publicaciones aprobadas o publicadas.":"No hay registros para mostrar."):"No hay registros para mostrar.")+'</div>';return}
- $("sectionList").innerHTML=rows.map(x=>'<article class="item" data-record="'+esc(JSON.stringify(x))+'"><h3>'+esc(titleFor(x))+'</h3><div class="meta">'+detailFor(x)+'</div><div class="actions">'+buttonsFor(x)+'</div></article>').join("");
+ if(!rows.length){const msg=currentSection==="commercial_subscriptions"?(currentFilter==="pending"?"No hay nuevas suscripciones o pagos pendientes.":currentFilter==="approved"?"No hay planes aprobados o activos.":currentFilter==="medals"?"Todavía no hay suscripciones con Medalla Honorífica.":"Todavía no hay suscripciones ni pagos registrados."):supportsPublicationFilters()?(currentFilter==="pending"?"No hay publicaciones nuevas o pendientes.":currentFilter==="approved"?"No hay publicaciones aprobadas o publicadas.":"No hay registros para mostrar."):"No hay registros para mostrar."; $("sectionList").innerHTML='<div class="empty">'+msg+'</div>';return}
+ $("sectionList").innerHTML=rows.map(x=>'<article class="item" data-record="'+esc(JSON.stringify(x))+'"><h3>'+esc(titleFor(x))+'</h3>'+(currentSection==="commercial_subscriptions"?'<div class="pill">Estado: '+esc(x.status||"sin estado")+'</div>'+(x.honorary_medal?'<div class="pill">Medalla honorífica</div>':''):'')+'<div class="meta">'+detailFor(x)+'</div><div class="actions">'+buttonsFor(x)+'</div></article>').join("");
  $("sectionList").querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>{const card=b.closest("[data-record]");const record=JSON.parse(card.dataset.record);runAction(b.dataset.action,record)}));
  if(currentSection==="admin_users"&&isSuperAdmin){const add=document.createElement("button");add.className="btn primary";add.textContent="Agregar administrador";add.onclick=addAdmin;$("sectionList").prepend(add)}
 }
