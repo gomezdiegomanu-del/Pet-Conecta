@@ -1584,7 +1584,8 @@ class _AdminScreenState extends State<AdminScreen> {
                                   icon: const Icon(Icons.payments_outlined),
                                   label: const Text('Registrar pago'),
                                 ),
-                              if (item['advertising_request_id'] != null && item['honorary_medal'] != true)
+                              if (item['honorary_medal'] != true &&
+                                  ((item['pending_amount_ars'] ?? item['amount_ars'] ?? 0) as num) > 0)
                                 TextButton.icon(
                                   onPressed: _working ? null : () => _createCommercialPaymentLink(item),
                                   icon: const Icon(Icons.link),
