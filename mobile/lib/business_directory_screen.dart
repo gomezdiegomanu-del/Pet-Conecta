@@ -215,13 +215,25 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
     );
     if (chosen == null) return;
     try {
-      await _db.rpc('request_business_plan_change', params: {
+      final subscriptionId = await _db.rpc('request_business_plan_change', params: {
         'p_business_id': business['id'],
         'p_plan_code': chosen,
       });
-      _message(chosen.endsWith('_presencia')
-          ? 'Plan Presencia activado.'
-          : 'Solicitud de cambio registrada. El plan pago se habilitará al acreditarse el pago.');
+      if (chosen.endsWith('_presencia')) {
+        _message('Plan Presencia activado.');
+      } else {
+        final checkout = await _db.functions.invoke(
+          'create-commercial-payment',
+          body: {'subscription_id': subscriptionId.toString()},
+        );
+        final data = checkout.data;
+        final paymentUrl = data is Map ? data['init_point']?.toString() : null;
+        final uri = paymentUrl == null ? null : Uri.tryParse(paymentUrl);
+        if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+          throw Exception('No se pudo abrir el enlace de pago de Mercado Pago.');
+        }
+        _message('Abrimos Mercado Pago. Cuando el pago se acredite, el plan se activará automáticamente.');
+      }
       await _load();
     } catch (e) {
       _message('No se pudo cambiar el plan: $e');
