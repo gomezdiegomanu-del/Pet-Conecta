@@ -908,6 +908,13 @@ class _AdminScreenState extends State<AdminScreen> {
               .order('created_at', ascending: false)
               .limit(100);
           break;
+        case 'commercial_subscriptions':
+          rows = await _db
+              .from('commercial_subscriptions')
+              .select('*,businesses(name,category),advertising_requests(advertiser_name,package_type)')
+              .order('created_at', ascending: false)
+              .limit(200);
+          break;
         case 'community_posts':
           rows = await _db
               .from('community_posts')
@@ -956,8 +963,30 @@ class _AdminScreenState extends State<AdminScreen> {
     setState(() => _working = true);
     try {
       await _db.from('association_applications').update({'status': status}).eq('id', id);
+      var activationMessage = '';
+      if (status == 'approved') {
+        final planCode = item['plan_code']?.toString() ?? '';
+        final businessName = item['business_name']?.toString() ?? '';
+        final category = planCode.startsWith('petshop_') ? 'pet_shop' : 'veterinary';
+        if (planCode.startsWith('vet_') || planCode.startsWith('petshop_')) {
+          final match = await _db.from('businesses').select('id,status')
+              .ilike('name', businessName).eq('category', category).limit(1).maybeSingle();
+          if (match != null) {
+            if (match['status'] != 'approved') {
+              await _db.from('businesses').update({'status': 'approved'}).eq('id', match['id']);
+            }
+            await _db.rpc('admin_activate_business_plan', params: {
+              'p_business_id': match['id'],
+              'p_plan_code': planCode,
+            });
+            activationMessage = ' El plan quedó activado automáticamente.';
+          } else {
+            activationMessage = ' La solicitud está aprobada, pero falta vincular el negocio a su ficha del directorio para activar los beneficios.';
+          }
+        }
+      }
       _message(switch (status) {
-        'approved' => 'Adhesión aprobada. Revisá el alta comercial y la activación de campaña.',
+        'approved' => 'Adhesión aprobada.$activationMessage',
         'rejected' => 'Solicitud rechazada.',
         _ => 'Solicitud marcada para solicitar más información.',
       });
@@ -966,6 +995,62 @@ class _AdminScreenState extends State<AdminScreen> {
     } catch (e) {
       if (mounted) setState(() => _working = false);
       _message('No se pudo actualizar la solicitud: $e');
+    }
+  }
+
+  Future<void> _recordCommercialPayment(Map<String, dynamic> item) async {
+    final amount = TextEditingController(text: (item['amount_ars'] ?? 0).toString());
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Registrar pago recibido'),
+        content: TextField(
+          controller: amount,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Importe acreditado (ARS)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, int.tryParse(amount.text.trim())), child: const Text('Confirmar pago')),
+        ],
+      ),
+    );
+    amount.dispose();
+    if (value == null) return;
+    setState(() => _working = true);
+    try {
+      await _db.rpc('admin_record_commercial_payment', params: {
+        'p_subscription_id': item['id'],
+        'p_amount_ars': value,
+        'p_provider': 'manual',
+        'p_provider_payment_id': null,
+        'p_metadata': {'source': 'admin_panel'},
+      });
+      _message('Pago registrado. El plan fue renovado y reactivado automáticamente.');
+      await _openSection('commercial_subscriptions');
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo registrar el pago: $e');
+    }
+  }
+
+  Future<void> _toggleHonoraryMedal(Map<String, dynamic> item) async {
+    final request = item['advertising_request_id']?.toString();
+    if (request == null) return;
+    final awarded = item['honorary_medal'] != true;
+    setState(() => _working = true);
+    try {
+      await _db.rpc('admin_set_advertiser_honorary_medal', params: {
+        'p_request_id': request,
+        'p_awarded': awarded,
+      });
+      _message(awarded
+          ? 'Medalla Honorífica otorgada. El auspiciante conserva su plan sin pagar.'
+          : 'Medalla Honorífica retirada. Se aplicará el estado de pago correspondiente.');
+      await _openSection('commercial_subscriptions');
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo actualizar la medalla: $e');
     }
   }
 
@@ -992,8 +1077,22 @@ class _AdminScreenState extends State<AdminScreen> {
     setState(() => _working = true);
     try {
       await _db.from('businesses').update({'status': status}).eq('id', id);
-      _message(
-          status == 'approved' ? 'Comercio aprobado.' : 'Comercio rechazado.');
+      if (status == 'approved') {
+        final existing = await _db.from('commercial_subscriptions')
+            .select('id').eq('business_id', id).maybeSingle();
+        if (existing == null) {
+          final category = item['category']?.toString() ?? '';
+          final planCode = category == 'pet_shop' ? 'petshop_presencia'
+              : category == 'veterinary' ? 'vet_presencia' : 'service_presencia';
+          await _db.rpc('admin_activate_business_plan', params: {
+            'p_business_id': id,
+            'p_plan_code': planCode,
+          });
+        }
+      }
+      _message(status == 'approved'
+          ? 'Comercio aprobado y plan Presencia activado.'
+          : 'Comercio rechazado.');
       await _openSection('businesses');
       await _refreshCounts();
     } catch (e) {
@@ -1190,6 +1289,7 @@ class _AdminScreenState extends State<AdminScreen> {
   String _label(String key) {
     const labels = {
       'businesses': 'Veterinarias, PET SHOP y servicios',
+      'commercial_subscriptions': 'Planes, pagos y medallas honoríficas',
       'association_applications': 'Solicitudes de adhesión y pagos',
       'community_posts': 'Publicaciones de Comunidad',
       'adoptions': 'Publicaciones de Adopciones',
@@ -1265,6 +1365,11 @@ class _AdminScreenState extends State<AdminScreen> {
             'Anuncios y campañas',
             'Crear, editar, activar, pausar y renovar anuncios locales y nacionales.',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
+        _adminAction(
+            Icons.payments_outlined,
+            'Planes, pagos y medallas',
+            'Controlar vencimientos, registrar pagos, reactivar planes y otorgar medallas honoríficas.',
+            () => _openSection('commercial_subscriptions')),
         _adminAction(
             Icons.assignment_turned_in_outlined,
             'Adhesiones y comprobantes',
@@ -1403,6 +1508,30 @@ class _AdminScreenState extends State<AdminScreen> {
                                 label: const Text('Ver comprobante de pago'),
                               ),
                             ),
+                          ],
+                          if (_section == 'commercial_subscriptions') ...[
+                            const SizedBox(height: 8),
+                            Text(item['businesses']?['name']?.toString() ??
+                                item['advertising_requests']?['advertiser_name']?.toString() ??
+                                'Suscripción comercial'),
+                            Text('Plan: ${item['plan_code'] ?? '—'} · Importe mensual: $ ${item['amount_ars'] ?? 0}'),
+                            Text('Vencimiento: ${item['due_on'] ?? 'Pendiente de pago'}'),
+                            if (item['honorary_medal'] == true)
+                              const Text('🏅 Medalla Honorífica PET CONECTA'),
+                            Wrap(spacing: 8, children: [
+                              if (item['status'] != 'honorary')
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _recordCommercialPayment(item),
+                                  icon: const Icon(Icons.payments_outlined),
+                                  label: const Text('Registrar pago'),
+                                ),
+                              if (item['advertising_request_id'] != null)
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _toggleHonoraryMedal(item),
+                                  icon: Icon(item['honorary_medal'] == true ? Icons.workspace_premium : Icons.military_tech_outlined),
+                                  label: Text(item['honorary_medal'] == true ? 'Retirar medalla' : 'Otorgar medalla honorífica'),
+                                ),
+                            ]),
                           ],
                           if (_section == 'content_reports') ...[
                             const SizedBox(height: 5),
