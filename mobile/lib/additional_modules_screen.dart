@@ -999,7 +999,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Future<void> _recordCommercialPayment(Map<String, dynamic> item) async {
-    final amount = TextEditingController(text: (item['amount_ars'] ?? 0).toString());
+    final amount = TextEditingController(text: (item['pending_amount_ars'] ?? item['amount_ars'] ?? 0).toString());
     final value = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1304,6 +1304,11 @@ class _AdminScreenState extends State<AdminScreen> {
     if (_section == 'association_applications') {
       return (item['business_name'] ?? 'Solicitud de adhesión').toString();
     }
+    if (_section == 'commercial_subscriptions') {
+      return (item['businesses']?['name'] ??
+          item['advertising_requests']?['advertiser_name'] ??
+          'Suscripción comercial').toString();
+    }
     if (_section == 'content_reports') {
       return 'Denuncia: ${item['content_type'] ?? 'contenido'}';
     }
@@ -1515,6 +1520,8 @@ class _AdminScreenState extends State<AdminScreen> {
                                 item['advertising_requests']?['advertiser_name']?.toString() ??
                                 'Suscripción comercial'),
                             Text('Plan: ${item['plan_code'] ?? '—'} · Importe mensual: $ ${item['amount_ars'] ?? 0}'),
+                            if (item['pending_plan_code'] != null)
+                              Text('Cambio solicitado: ${item['pending_plan_code']} · $ ${item['pending_amount_ars'] ?? 0}'),
                             Text('Vencimiento: ${item['due_on'] ?? 'Pendiente de pago'}'),
                             if (item['honorary_medal'] == true)
                               const Text('🏅 Medalla Honorífica PET CONECTA'),
