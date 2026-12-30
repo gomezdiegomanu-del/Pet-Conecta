@@ -178,7 +178,7 @@ document.getElementById("advertisingForm").addEventListener("submit",async(event
   button.disabled=true;button.textContent="Enviando...";status.textContent="Subiendo el flyer y registrando la solicitud...";status.className="status-msg";
   const id=crypto.randomUUID(), ext=file.name.split(".").pop().toLowerCase(), path="advertiser-requests/"+id+"."+ext;
   try{
-    const upload=await supabaseClient.storage.from("app-announcements").upload(path,file,{contentType:file.type,upsert:false});
+    const upload=await supabaseClient.storage.from("advertiser-submissions").upload(path,file,{contentType:file.type,upsert:false});
     if(upload.error)throw upload.error;
     const result=await supabaseClient.from("advertising_requests").insert({
       advertiser_name:form.elements["advertiser_name"].value.trim(),
@@ -195,7 +195,7 @@ document.getElementById("advertisingForm").addEventListener("submit",async(event
     request.dataset.packageType="";request.dataset.amount="";
     document.getElementById("adSelectedSummary").textContent="Solicitud recibida y pendiente de revisión.";
   }catch(error){
-    console.error(error);await supabaseClient.storage.from("app-announcements").remove([path]).catch(()=>{});
+    console.error(error);await supabaseClient.storage.from("advertiser-submissions").remove([path]).catch(()=>{});
     status.textContent="No pudimos registrar la solicitud. Revisá tu conexión e intentá nuevamente.";status.className="status-msg error";
     button.disabled=false;button.textContent="Enviar solicitud de auspicio";
   }
