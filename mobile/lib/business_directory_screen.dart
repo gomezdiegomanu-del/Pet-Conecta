@@ -103,7 +103,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
         try {
           final subscriptionRows = await _db
               .from('commercial_subscriptions')
-              .select('business_id,plan_code,status,due_on,amount_ars')
+              .select('business_id,plan_code,status,due_on,amount_ars,pending_plan_code,pending_amount_ars')
               .inFilter('business_id', ids);
           for (final row in subscriptionRows) {
             final item = Map<String, dynamic>.from(row);
@@ -187,7 +187,8 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
       '${prefix}_premium': 'Premium · $ 19.900 por mes',
       if (prefix != 'service') '${prefix}_multisucursal': 'Multisucursal · $ 34.900 por mes',
     };
-    String selected = _subscriptionByBusiness[business['id'].toString()]?['plan_code']?.toString() ?? plans.keys.first;
+    final currentSubscription = _subscriptionByBusiness[business['id'].toString()];
+    String selected = currentSubscription?['pending_plan_code']?.toString() ?? currentSubscription?['plan_code']?.toString() ?? plans.keys.first;
     final chosen = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -1016,7 +1017,8 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> {
       'pending_payment' => 'Pendiente de pago',
       _ => status,
     };
-    return '${plan.replaceAll('_', ' ')} · $label${due == null ? '' : ' · vence $due'}';
+    final pending = sub['pending_plan_code']?.toString();
+    return '${plan.replaceAll('_', ' ')} · $label${pending == null ? '' : ' · cambio solicitado: ${pending.replaceAll('_', ' ')}'}${due == null ? '' : ' · vence $due'}';
   }
 
   String _statusLabel(dynamic status) => switch (status?.toString()) {
