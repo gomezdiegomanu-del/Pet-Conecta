@@ -973,6 +973,9 @@ class _AdminScreenState extends State<AdminScreen> {
           final match = await _db.from('businesses').select('id,status')
               .ilike('name', businessName).eq('category', category).limit(1).maybeSingle();
           if (match != null) {
+            await _db.from('association_applications')
+                .update({'business_id': match['id']})
+                .eq('id', id);
             if (match['status'] != 'approved') {
               await _db.from('businesses').update({'status': 'approved'}).eq('id', match['id']);
             }
@@ -1123,13 +1126,25 @@ class _AdminScreenState extends State<AdminScreen> {
             .select('id').eq('business_id', id).maybeSingle();
         if (existing == null) {
           final category = item['category']?.toString() ?? '';
-          final approvedApplication = await _db.from('association_applications')
-              .select('plan_code')
+          var approvedApplication = await _db.from('association_applications')
+              .select('id,plan_code')
+              .eq('business_id', id)
+              .eq('status', 'approved')
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
+          approvedApplication ??= await _db.from('association_applications')
+              .select('id,plan_code')
               .eq('business_name', item['name'])
               .eq('status', 'approved')
               .order('created_at', ascending: false)
               .limit(1)
               .maybeSingle();
+          if (approvedApplication != null) {
+            await _db.from('association_applications')
+                .update({'business_id': id})
+                .eq('id', approvedApplication['id']);
+          }
           final selectedPlan = approvedApplication?['plan_code']?.toString();
           final defaultPlan = category == 'pet_shop' ? 'petshop_presencia'
               : category == 'veterinary' ? 'vet_presencia' : 'service_presencia';
