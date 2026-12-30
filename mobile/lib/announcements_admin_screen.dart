@@ -264,7 +264,20 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
             Text(request['advertiser_name']?.toString() ?? 'Anunciante', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF174B3A))),
             Text('Contacto: ' + (request['contact_name']?.toString() ?? '') + ' · ' + (request['phone']?.toString() ?? '')),
             Text(request['contact_email']?.toString() ?? ''),
-            Text('Paquete $package · \
+            Text('Paquete $package · ARS ' + (request['amount_ars']?.toString() ?? '0') + ' por mes'),
+            if ((request['locality'] ?? '').toString().isNotEmpty || (request['province'] ?? '').toString().isNotEmpty)
+              Text([request['locality'], request['province']].where((v) => v != null && v.toString().isNotEmpty).join(', ')),
+            if (flyerUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(flyerUrl, height: 130, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('No se pudo mostrar el flyer.')))),
+            Text('Estado: ' + (requestStatus == 'pending_review' ? 'Pendiente de revisión' : requestStatus == 'approved' ? 'Aprobada' : requestStatus == 'rejected' ? 'Rechazada' : 'Requiere información'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (requestStatus == 'pending_review') Wrap(spacing: 8, children: [
+              TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'approved'), icon: const Icon(Icons.check_circle_outline), label: const Text('Aprobar solicitud')),
+              TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'rejected'), icon: const Icon(Icons.cancel_outlined), label: const Text('Rechazar')),
+            ]),
+          ])));
+        }),
+        const SizedBox(height: 14),
+        const Divider(),
+        const Text('Campañas publicadas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
         if (ads.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay anuncios cargados.')),
         ...ads.map((ad) {
           final id = ad['id'].toString();
