@@ -28,13 +28,13 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <header><div class="wrap nav"><a class="brand" href="index.html"><span class="logo">🐾</span><span>PET CONECTA</span></a><a class="back" href="index.html">← Volver a la página principal</a></div></header>
 <main>
 <section class="hero"><div class="wrap hero-inner"><div class="eyebrow">Crezcamos juntos · Argentina</div><h1>Tu negocio también puede conectar con ellos.</h1><p>Sumate a PET CONECTA y acercá tus servicios, productos o tu marca a una comunidad que elige el bienestar animal. Elegí tu modalidad y conocé las opciones de presencia local y nacional.</p><a class="btn primary" href="#planes">Conocer planes y beneficios ↓</a></div></section>
-<section><div class="wrap"><div class="section-head"><div class="kicker">Simple y transparente</div><h2>Asociarte es muy fácil</h2><p>En tres pasos podés iniciar tu adhesión. Revisamos tus datos y te contactamos para confirmar el importe y la activación.</p></div><div class="steps"><article class="step"><div class="num">1</div><strong>Elegí tu perfil y plan</strong><span>Veterinaria, PET SHOP o anunciante local/nacional.</span></article><article class="step"><div class="num">2</div><strong>Completá tus datos</strong><span>Información del negocio y datos para emitir la factura.</span></article><article class="step"><div class="num">3</div><strong>Adjuntá el comprobante</strong><span>La solicitud queda pendiente de revisión y confirmación.</span></article></div></div></section>
+<section><div class="wrap"><div class="section-head"><div class="kicker">Simple y transparente</div><h2>Asociarte es muy fácil</h2><p>En tres pasos podés iniciar tu adhesión. Revisamos tus datos y te contactamos para confirmar el importe y la activación.</p></div><div class="steps"><article class="step"><div class="num">1</div><strong>Elegí tu perfil y plan</strong><span>Veterinaria, PET SHOP o anunciante local/nacional.</span></article><article class="step"><div class="num">2</div><strong>Completá tus datos</strong><span>Información del negocio y datos para emitir la factura.</span></article><article class="step"><div class="num">3</div><strong>Esperá la confirmación</strong><span>Revisamos tu solicitud y te enviamos el importe y los datos bancarios.</span></article></div></div></section>
 <section class="plans-section" id="planes"><div class="wrap"><div class="section-head"><div class="kicker">Elegí cómo participar</div><h2>Planes y tipos de adherentes</h2><p>Opciones pensadas para negocios del sector y marcas que quieren llegar a personas que aman a sus mascotas.</p></div>
 <div class="tabs" role="tablist" aria-label="Tipo de adherente"><button class="tab active" data-category="veterinaria">Veterinarias</button><button class="tab" data-category="pet_shop">PET SHOP</button><button class="tab" data-category="anunciante_local">Anunciante local</button><button class="tab" data-category="anunciante_nacional">Anunciante nacional</button></div>
 <div class="plan-grid" id="planGrid" aria-live="polite"></div>
 <p class="hint">Los importes y condiciones comerciales definitivos se confirman antes del pago. Los planes y beneficios que se muestran son una propuesta de adhesión y no activan servicios automáticamente.</p></div></section>
-<section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Datos para realizar el pago</h2><p>La transferencia se realiza una vez confirmados el plan y el importe correspondiente.</p></div><div class="transfer"><div><h3>Transferencia bancaria</h3><p>Te compartiremos los datos oficiales de la cuenta de PET CONECTA junto con la confirmación de tu plan. No transfieras a cuentas de terceros ni antes de recibir esa confirmación.</p></div><div class="transfer-note"><strong>Datos bancarios pendientes de incorporación</strong><br>CBU · Alias · Titular · CUIT</div></div></div></section>
-<section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>La información se utilizará para gestionar tu solicitud y preparar la facturación.</p></div><div class="form-wrap">
+<section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Primero confirmamos, después pagás</h2><p>No necesitás transferir ni adjuntar comprobantes al enviar la solicitud.</p></div><div class="transfer"><div><h3>¿Qué pasa después de enviar la solicitud?</h3><p>El equipo de PET CONECTA revisará tus datos, confirmará el plan y el importe final, y te enviará los datos bancarios oficiales y las instrucciones para presentar el comprobante. No transfieras antes de recibir esa confirmación.</p></div><div class="transfer-note"><strong>Importante</strong><br>La solicitud no genera ningún compromiso de pago. Primero recibirás la confirmación de PET CONECTA.</div></div></div></section>
+<section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>Completá tus datos para iniciar la solicitud. No se solicita ningún comprobante en esta etapa.</p></div><div class="form-wrap">
 <div class="selected-summary" id="selectedSummary">Seleccioná primero tu tipo de adherente y el plan.</div>
 <form id="associationForm">
 <div class="form-grid">
@@ -48,12 +48,12 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <div class="field"><label for="billingAddress">Domicilio de facturación *</label><input id="billingAddress" name="billing_address" required maxlength="200"></div>
 <div class="field"><label for="locality">Localidad *</label><input id="locality" name="locality" required maxlength="100"></div>
 <div class="field"><label for="province">Provincia *</label><input id="province" name="province" required maxlength="100"></div>
-<div class="field full"><label for="receipt">Comprobante de transferencia *</label><input id="receipt" name="receipt" type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><small>PDF o imagen JPG, PNG o WEBP. Tamaño máximo: 10 MB.</small></div>
+
 <div class="field full"><label for="notes">Comentario (opcional)</label><textarea id="notes" name="notes" rows="3" maxlength="1000" placeholder="Contanos si necesitás alguna aclaración o tenés una propuesta particular."></textarea></div>
 </div>
-<label class="check"><input type="checkbox" id="consent" required><span>Autorizo a PET CONECTA a utilizar estos datos para gestionar mi solicitud de adhesión y contactarme por este trámite. El comprobante se almacena en un espacio privado.</span></label>
+<label class="check"><input type="checkbox" id="consent" required><span>Autorizo a PET CONECTA a utilizar estos datos para gestionar mi solicitud de adhesión y contactarme por este trámite.</span></label>
 <div class="submit-row"><button class="btn green" id="submitButton" type="submit">Enviar solicitud de adhesión</button><span class="status-msg" id="formStatus" role="status" aria-live="polite"></span></div>
-<p class="fine">El envío registra una solicitud para revisión; no confirma la contratación ni la emisión automática de una factura. La factura se enviará al correo indicado una vez verificados los datos y el pago.</p>
+<p class="fine">Este primer paso no confirma una contratación ni requiere un pago. Una vez revisada la solicitud, te contactaremos para confirmar el plan, el importe y los datos bancarios. El comprobante se solicitará recién después de esa confirmación.</p>
 </form></div></div></section>
 </main>
 <footer><div class="wrap foot"><div><strong>PET CONECTA</strong> · Un mundo para ellos.</div><div>Argentina · <a href="mailto:petconecta7@gmail.com">petconecta7@gmail.com</a></div><div><a href="privacy.html">Privacidad</a> · <a href="terms.html">Términos</a></div></div></footer>
@@ -64,7 +64,7 @@ const SUPABASE_KEY = "sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const plans = {
   veterinaria: [
-    {code:"vet_alta_local",name:"Adherente inicial",scope:"Presencia local",price:"Consultar valor",period:"Alta de adhesión",desc:"Para veterinarias que quieren formar parte del directorio PET CONECTA.",items:["Ficha profesional en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Acceso a consultas de potenciales clientes"]},
+    {code:"vet_alta_local",name:"Adherente inicial",scope:"Presencia local",price:"Importe a confirmar",period:"Alta de adhesión",desc:"Para veterinarias que quieren formar parte del directorio PET CONECTA.",items:["Ficha profesional en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Acceso a consultas de potenciales clientes"]},
     {code:"vet_destacado_local",name:"Destacado local",scope:"Tu ciudad y zona",price:"Consultar valor",period:"Adicional mensual",desc:"Para reforzar la presencia de tu veterinaria en tu comunidad.",items:["Beneficios del adherente inicial","Mayor destaque en la zona","Espacios promocionales locales","Difusión de servicios y novedades"]},
     {code:"vet_proyeccion_nacional",name:"Proyección nacional",scope:"Alcance Argentina",price:"Consultar valor",period:"Adicional mensual",desc:"Para veterinarias que buscan ampliar su alcance más allá de su localidad.",items:["Beneficios del adherente inicial","Difusión con alcance nacional","Campañas promocionales ampliadas","Mayor exposición de marca y servicios"]}
   ],
@@ -132,32 +132,23 @@ document.getElementById("associationForm").addEventListener("submit",async(event
   const button=document.getElementById("submitButton");
   if(!selectedPlan){status.textContent="Primero elegí un plan.";status.className="status-msg error";document.getElementById("planes").scrollIntoView({behavior:"smooth"});return;}
   const form=event.currentTarget;
-  const file=document.getElementById("receipt").files[0];
-  if(!file){status.textContent="Adjuntá el comprobante de pago.";status.className="status-msg error";return;}
-  const allowed=["application/pdf","image/jpeg","image/png","image/webp"];
-  if(!allowed.includes(file.type)||file.size>10*1024*1024){status.textContent="El archivo debe ser PDF o imagen JPG, PNG o WEBP de hasta 10 MB.";status.className="status-msg error";return;}
-  if(!form.reportValidity())return;
-  button.disabled=true;button.textContent="Enviando...";status.textContent="Guardando solicitud y comprobante...";status.className="status-msg";
+    if(!form.reportValidity())return;
+  button.disabled=true;button.textContent="Enviando...";status.textContent="Enviando tu solicitud...";status.className="status-msg";
   const data=Object.fromEntries(new FormData(form).entries());
-  const applicationId=crypto.randomUUID();
-  const safeName=file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
-  const receiptPath=applicationId+"/"+safeName;
   try{
-    const upload=await supabaseClient.storage.from("association-receipts").upload(receiptPath,file,{contentType:file.type,upsert:false});
-    if(upload.error)throw upload.error;
     const result=await supabaseClient.from("association_applications").insert({
-      id:applicationId,contact_name:data.contact_name,business_name:data.business_name,
+      contact_name:data.contact_name,business_name:data.business_name,
       category:selectedCategory,plan_code:selectedPlan.code,
       scope:selectedCategory==="anunciante_nacional"||selectedPlan.code.includes("nacional")?"nacional":"local",
       phone:data.phone,contact_email:data.contact_email,invoice_email:data.invoice_email,
       tax_id:data.tax_id,tax_condition:data.tax_condition,billing_address:data.billing_address,
-      locality:data.locality,province:data.province,receipt_path:receiptPath,
+      locality:data.locality,province:data.province,receipt_path:null,
       notes:data.notes||null,status:"pending_review"
     });
     if(result.error)throw result.error;
     form.reset();selectedPlan=null;renderPlans();
-    summary.textContent="Solicitud recibida. Tu adhesión quedó pendiente de revisión.";
-    status.textContent="¡Listo! Recibimos tu solicitud. PET CONECTA revisará los datos y se pondrá en contacto.";
+    summary.textContent="Solicitud recibida. Quedó pendiente de revisión y confirmación.";
+    status.textContent="¡Listo! Recibimos tu solicitud. Te contactaremos para confirmar el plan, el importe y los datos de pago.";
     status.className="status-msg";
     button.textContent="Solicitud enviada";
   }catch(error){
