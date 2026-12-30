@@ -1593,7 +1593,8 @@ class _AdminScreenState extends State<AdminScreen> {
                             if (item['honorary_medal'] == true)
                               const Text('🏅 Medalla Honorífica PET CONECTA'),
                             Wrap(spacing: 8, children: [
-                              if (item['status'] != 'honorary')
+                              if (item['status'] != 'honorary' &&
+                                  ((item['pending_amount_ars'] ?? item['amount_ars'] ?? 0) as num) > 0)
                                 TextButton.icon(
                                   onPressed: _working ? null : () => _recordCommercialPayment(item),
                                   icon: const Icon(Icons.payments_outlined),
