@@ -135,9 +135,10 @@ document.getElementById("associationForm").addEventListener("submit",async(event
     if(!form.reportValidity())return;
   button.disabled=true;button.textContent="Enviando...";status.textContent="Enviando tu solicitud...";status.className="status-msg";
   const data=Object.fromEntries(new FormData(form).entries());
+  const applicationId=crypto.randomUUID();
   try{
     const result=await supabaseClient.from("association_applications").insert({
-      contact_name:data.contact_name,business_name:data.business_name,
+      id:applicationId,contact_name:data.contact_name,business_name:data.business_name,
       category:selectedCategory,plan_code:selectedPlan.code,
       scope:selectedCategory==="anunciante_nacional"||selectedPlan.code.includes("nacional")?"nacional":"local",
       phone:data.phone,contact_email:data.contact_email,invoice_email:data.invoice_email,
