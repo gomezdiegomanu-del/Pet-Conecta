@@ -95,7 +95,7 @@ function buttonsFor(x){
  if(currentSection==="association_applications"&&s==="pending_review"){if(x.receipt_path)h+=btn("Ver comprobante","receipt");h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");}
  if(currentSection==="businesses"&&s==="pending")h+=btn("Aprobar","approveBusiness","primary")+btn("Rechazar","rejectBusiness","danger");
  if(currentSection==="commercial_subscriptions"){
-  if(s!=="honorary"&&Number(x.pending_amount_ars??x.amount_ars??0)>0)h+=btn("Generar link Mercado Pago","createPaymentLink","primary")+btn("Registrar pago manual","recordPayment");
+  if(s!=="honorary"&&Number(x.pending_amount_ars??x.amount_ars??0)>0)h+=btn("Registrar pago","recordPayment","primary");
   if(x.advertising_request_id&&(s==="active"||s==="honorary"))h+=btn("Publicar / reintentar","publish");
   if(x.advertising_request_id)h+=btn(x.honorary_medal?"Retirar medalla":"Otorgar medalla","medal");
  }
@@ -152,7 +152,6 @@ async function runAction(action,x){
  case "approveBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});if(error)throw error;notify("Comercio aprobado y plan gestionado por el sistema.");break;}
  case "rejectBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});if(error)throw error;notify("Comercio rechazado.");break;}
  case "recordPayment":await recordPayment(x);break;
- case "createPaymentLink":await createPaymentLink(x);break;
  case "publish":{const {data,error}=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error);notify("Publicación ejecutada o reintentada.");break;}
  case "medal":{const {error}=await db.rpc("admin_set_advertiser_honorary_medal",{p_request_id:x.advertising_request_id,p_awarded:!x.honorary_medal});if(error)throw error;notify(x.honorary_medal?"Medalla retirada.":"Medalla honorífica otorgada.");break;}
  case "togglePost":{const {error}=await db.from("community_posts").update({is_visible:!x.is_visible,updated_at:new Date().toISOString()}).eq("id",id);if(error)throw error;notify("Publicación actualizada.");break;}
@@ -200,13 +199,6 @@ async function openFiles(x){
  let html="<h3>Material promocional privado</h3>";
  for(const f of files){const {data,error}=await db.storage.from("advertiser-submissions").createSignedUrl(f.path,300);if(error)throw error;html+='<a class="filelink" target="_blank" rel="noopener" href="'+esc(data.signedUrl)+'">'+esc(f.name||f.path.split("/").pop())+" · Abrir archivo</a>"}
  showModal(html);
-}
-async function createPaymentLink(x){
- const {data,error}=await db.functions.invoke("create-commercial-payment",{body:{subscription_id:x.id}});
- if(error)throw error;
- if(data?.error)throw new Error(data.error);
- if(!data?.init_point)throw new Error("Mercado Pago no devolvió un enlace de pago.");
- showModal('<h3>Link de pago de Mercado Pago</h3><p>Importe: <b>'+money(x.pending_amount_ars??x.amount_ars)+'</b></p><p class="muted">Compartí este enlace con el comercio o anunciante. El plan se activa automáticamente cuando Mercado Pago confirme el pago.</p><a class="filelink" target="_blank" rel="noopener" href="'+esc(data.init_point)+'">Abrir checkout de Mercado Pago</a><p class="meta">Podés copiar la dirección desde el enlace.</p>');
 }
 async function recordPayment(x){
  const val=prompt("Importe acreditado en pesos (ARS):",String(x.pending_amount_ars??x.amount_ars??0));if(val===null)return;
