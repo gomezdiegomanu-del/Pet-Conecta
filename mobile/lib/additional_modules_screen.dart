@@ -1106,19 +1106,63 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Future<void> _openAdvertiserMaterial(Map<String, dynamic> item) async {
-    final path = item['flyer_path']?.toString();
-    if (path == null || path.isEmpty) {
+    final rawFiles = item['promo_files'];
+    final files = <Map<String, dynamic>>[];
+    if (rawFiles is List) {
+      for (final raw in rawFiles) {
+        if (raw is Map && raw['path'] != null) {
+          files.add(Map<String, dynamic>.from(raw));
+        }
+      }
+    }
+    if (files.isEmpty && item['flyer_path'] != null) {
+      files.add({'path': item['flyer_path'], 'name': 'Flyer principal'});
+    }
+    if (files.isEmpty) {
       _message('Esta solicitud no tiene material adjunto.');
       return;
     }
     try {
-      final signed = await _db.storage
-          .from('advertiser-submissions')
-          .createSignedUrl(path, 300);
-      final uri = Uri.tryParse(signed);
-      if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        _message('No se pudo abrir el material promocional.');
+      final signedFiles = <Map<String, String>>[];
+      for (final file in files) {
+        final path = file['path'].toString();
+        final signed = await _db.storage
+            .from('advertiser-submissions')
+            .createSignedUrl(path, 300);
+        signedFiles.add({
+          'name': (file['name'] ?? path.split('/').last).toString(),
+          'url': signed,
+        });
       }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Material promocional del auspiciante'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: signedFiles.map((file) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.attach_file, color: _green),
+                title: Text(file['name']!, maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => launchUrl(
+                  Uri.parse(file['url']!),
+                  mode: LaunchMode.externalApplication,
+                ),
+              )).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       _message('No se pudo acceder al material promocional: $e');
     }
@@ -1638,9 +1682,16 @@ class _AdminScreenState extends State<AdminScreen> {
                           ],
                           if (_section == 'advertising_requests') ...[
                             const SizedBox(height: 8),
+                            Text('Campaña: ${item['ad_title'] ?? '—'}'),
+                            if ((item['ad_description'] ?? '').toString().isNotEmpty)
+                              Text('Publicidad: ${item['ad_description']}'),
                             Text('Contacto: ${item['contact_name'] ?? '—'}'),
                             Text('Correo: ${item['contact_email'] ?? '—'}'),
                             Text('Teléfono: ${item['phone'] ?? '—'}'),
+                            if ((item['whatsapp'] ?? '').toString().isNotEmpty)
+                              Text('WhatsApp comercial: ${item['whatsapp']}'),
+                            if ((item['website_url'] ?? '').toString().isNotEmpty)
+                              Text('Enlace: ${item['website_url']}'),
                             Text('Paquete: ${item['package_type'] ?? '—'} · Importe: $ ${item['amount_ars'] ?? 0} por mes'),
                             Text('Ubicación: ${item['locality'] ?? '—'}, ${item['province'] ?? '—'}'),
                             if ((item['notes'] ?? '').toString().isNotEmpty)
