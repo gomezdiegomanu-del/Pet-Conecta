@@ -12,8 +12,6 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
   final picker = ImagePicker();
   bool loading = true, busy = false;
   String? error;
-  final TextEditingController _rateController = TextEditingController();
-  int? _rate;
   List<Map<String, dynamic>> ads = [];
   final Map<String, Map<String, int>> metrics = {};
 
@@ -21,7 +19,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
   void initState() { super.initState(); _load(); }
 
   @override
-  void dispose() { _rateController.dispose(); super.dispose(); }
+  void dispose() { super.dispose(); }
 
   void message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
@@ -32,7 +30,6 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     try {
       final allowed = await db.rpc('is_admin') as bool? ?? false;
       if (!allowed) throw Exception('Esta cuenta no tiene permisos de administración.');
-      final pricing = await db.from('announcement_pricing').select('price_per_10_seconds_ars').eq('id', 1).maybeSingle();
       final rows = await db.from('app_announcements').select('*').order('created_at', ascending: false).limit(200);
       final events = await db.from('announcement_events').select('announcement_id,event_type');
       metrics.clear();
@@ -43,24 +40,12 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
         counts[type] = (counts[type] ?? 0) + 1;
       }
       if (!mounted) return;
-      setState(() { ads = List<Map<String, dynamic>>.from(rows); _rate = (pricing?['price_per_10_seconds_ars'] as num?)?.toInt(); _rateController.text = _rate?.toString() ?? ''; loading = false; });
+      setState(() { ads = List<Map<String, dynamic>>.from(rows); loading = false; });
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
     }
   }
 
-
-  Future<void> _saveRate() async {
-    final value = int.tryParse(_rateController.text.trim());
-    if (value == null || value <= 0) { message('Ingresá un importe en pesos mayor que cero.'); return; }
-    setState(() => busy = true);
-    try {
-      await db.from('announcement_pricing').upsert({'id': 1, 'price_per_10_seconds_ars': value, 'updated_by': db.auth.currentUser?.id});
-      if (mounted) setState(() => _rate = value);
-      message('Tarifa guardada. Ya podés activar campañas.');
-    } catch (e) { message('No se pudo guardar la tarifa: $e'); }
-    finally { if (mounted) setState(() => busy = false); }
-  }
 
   Future<String?> _uploadImage() async {
     final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
@@ -163,13 +148,6 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
           const SizedBox(height: 8),
           DropdownButtonFormField<int>(initialValue: displaySeconds, decoration: const InputDecoration(labelText: 'Segundos por aparición'), items: [for (int seconds = 10; seconds <= 120; seconds += 10) DropdownMenuItem(value: seconds, child: Text('${seconds} segundos'))], onChanged: (v) => refresh(() => displaySeconds = v ?? 10)),
           const SizedBox(height: 8),
-          Text(
-            _rate == null
-                ? 'Costo por aparición: configurá la tarifa para calcularlo.'
-                : 'Costo estimado por aparición: ' + (((displaySeconds + 9) ~/ 10) * _rate!).toString() + ' ARS',
-            style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF174B3A)),
-          ),
-          const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: status,
             decoration: const InputDecoration(labelText: 'Estado'),
@@ -209,7 +187,6 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
   }
 
   Future<void> _status(Map<String, dynamic> ad, String status) async {
-    if (status == 'active' && (_rate == null || _rate! <= 0)) { message('Configurá primero la tarifa por cada 10 segundos.'); return; }
     setState(() => busy = true);
     try {
       final patch = <String, dynamic>{'status': status, 'active': status == 'active'};
@@ -255,16 +232,6 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     body: loading ? const Center(child: CircularProgressIndicator()) : error != null
       ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Reintentar'))])))
       : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
-        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Tarifa comercial', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
-          const SizedBox(height: 5),
-          const Text('Precio en pesos por cada bloque de 10 segundos. El importe lo definís vos.'),
-          const SizedBox(height: 10),
-          TextField(controller: _rateController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ARS por cada 10 segundos', prefixText: '\$ ', border: OutlineInputBorder())),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : _saveRate, child: const Text('Guardar tarifa'))),
-          Text(_rate == null ? 'Sin tarifa: no se pueden activar anuncios.' : 'Tarifa configurada: \$' + _rate.toString() + ' ARS / 10 segundos', style: const TextStyle(fontWeight: FontWeight.w600)),
-        ]))),
         const SizedBox(height: 12),
         const Text('Campañas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
         if (ads.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay anuncios cargados.')),
