@@ -909,6 +909,13 @@ class _AdminScreenState extends State<AdminScreen> {
               .order('created_at', ascending: false)
               .limit(100);
           break;
+        case 'advertising_requests':
+          rows = await _db
+              .from('advertising_requests')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          break;
         case 'commercial_subscriptions':
           rows = await _db
               .from('commercial_subscriptions')
@@ -1095,6 +1102,47 @@ class _AdminScreenState extends State<AdminScreen> {
     } catch (e) {
       if (mounted) setState(() => _working = false);
       _message('No se pudo actualizar la medalla: $e');
+    }
+  }
+
+  Future<void> _openAdvertiserMaterial(Map<String, dynamic> item) async {
+    final path = item['flyer_path']?.toString();
+    if (path == null || path.isEmpty) {
+      _message('Esta solicitud no tiene material adjunto.');
+      return;
+    }
+    try {
+      final signed = await _db.storage
+          .from('advertiser-submissions')
+          .createSignedUrl(path, 300);
+      final uri = Uri.tryParse(signed);
+      if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        _message('No se pudo abrir el material promocional.');
+      }
+    } catch (e) {
+      _message('No se pudo acceder al material promocional: $e');
+    }
+  }
+
+  Future<void> _advertisingRequestStatus(
+      Map<String, dynamic> item, String status) async {
+    final id = item['id'];
+    if (id == null) return;
+    setState(() => _working = true);
+    try {
+      if (status == 'approved') {
+        await _db.rpc('admin_approve_advertising_request',
+            params: {'p_request_id': id});
+        _message('Material aprobado. La solicitud quedó pendiente de pago.');
+      } else {
+        await _db.from('advertising_requests')
+            .update({'status': status}).eq('id', id);
+        _message('Solicitud de auspicio rechazada.');
+      }
+      await _openSection('advertising_requests');
+    } catch (e) {
+      if (mounted) setState(() => _working = false);
+      _message('No se pudo actualizar la solicitud: $e');
     }
   }
 
@@ -1358,6 +1406,7 @@ class _AdminScreenState extends State<AdminScreen> {
       'businesses': 'Veterinarias, PET SHOP y servicios',
       'commercial_subscriptions': 'Planes, pagos y medallas honoríficas',
       'association_applications': 'Solicitudes de adhesión y pagos',
+      'advertising_requests': 'Solicitudes de auspiciantes',
       'community_posts': 'Publicaciones de Comunidad',
       'adoptions': 'Publicaciones de Adopciones',
       'lost_found_reports': 'Mascotas perdidas y encontradas',
@@ -1437,6 +1486,11 @@ class _AdminScreenState extends State<AdminScreen> {
             'Anuncios y campañas',
             'Crear, editar, activar, pausar y renovar anuncios locales y nacionales.',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
+        _adminAction(
+            Icons.campaign_outlined,
+            'Solicitudes de auspiciantes',
+            'Revisar los datos y el material promocional; aprobar o rechazar antes de confirmar el pago.',
+            () => _openSection('advertising_requests')),
         _adminAction(
             Icons.payments_outlined,
             'Planes, pagos y medallas',
@@ -1581,6 +1635,24 @@ class _AdminScreenState extends State<AdminScreen> {
                               ),
                             ),
                           ],
+                          if (_section == 'advertising_requests') ...[
+                            const SizedBox(height: 8),
+                            Text('Contacto: ${item['contact_name'] ?? '—'}'),
+                            Text('Correo: ${item['contact_email'] ?? '—'}'),
+                            Text('Teléfono: ${item['phone'] ?? '—'}'),
+                            Text('Paquete: ${item['package_type'] ?? '—'} · Importe: $ ${item['amount_ars'] ?? 0} por mes'),
+                            Text('Ubicación: ${item['locality'] ?? '—'}, ${item['province'] ?? '—'}'),
+                            if ((item['notes'] ?? '').toString().isNotEmpty)
+                              Text('Comentario: ${item['notes']}'),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _working ? null : () => _openAdvertiserMaterial(item),
+                                icon: const Icon(Icons.attach_file),
+                                label: const Text('Ver material promocional privado'),
+                              ),
+                            ),
+                          ],
                           if (_section == 'commercial_subscriptions') ...[
                             const SizedBox(height: 8),
                             Text(item['businesses']?['name']?.toString() ??
@@ -1625,6 +1697,19 @@ class _AdminScreenState extends State<AdminScreen> {
                           Text('Estado: $status',
                               style:
                                   const TextStyle(color: _muted, fontSize: 12)),
+                          if (_section == 'advertising_requests' && status == 'pending_review')
+                            Wrap(spacing: 6, runSpacing: 4, children: [
+                              TextButton.icon(
+                                onPressed: _working ? null : () => _advertisingRequestStatus(item, 'approved'),
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Aprobar material'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _working ? null : () => _advertisingRequestStatus(item, 'rejected'),
+                                icon: const Icon(Icons.cancel_outlined),
+                                label: const Text('Rechazar'),
+                              ),
+                            ]),
                           if (_section == 'association_applications' && status == 'pending_review')
                             Wrap(spacing: 6, runSpacing: 4, children: [
                               TextButton.icon(
