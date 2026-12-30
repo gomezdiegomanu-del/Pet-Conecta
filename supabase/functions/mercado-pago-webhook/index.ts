@@ -60,7 +60,25 @@ Deno.serve(async (req: Request) => {
       p_metadata: { payment_status: payment.status, currency_id: payment.currency_id, payer_id: payment.payer?.id ?? null }
     });
     if (error) return Response.json({ error: error.message }, { status: 500 });
-    return Response.json({ received: true, payment_record_id: paymentRow });
+    const publishResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/publish-advertiser-campaign`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-internal-service-key": serviceKey,
+      },
+      body: JSON.stringify({ subscription_id: subscriptionId }),
+    });
+    if (!publishResponse.ok) {
+      const publishError = await publishResponse.json().catch(() => ({}));
+      return Response.json({
+        received: true,
+        payment_record_id: paymentRow,
+        publication_pending: true,
+        publication_error: publishError.error ?? "No se pudo publicar automáticamente la campaña.",
+      }, { status: 502 });
+    }
+    const publication = await publishResponse.json();
+    return Response.json({ received: true, payment_record_id: paymentRow, publication });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Error interno." }, { status: 500 });
   }
