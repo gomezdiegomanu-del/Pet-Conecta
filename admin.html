@@ -70,7 +70,7 @@ async function openSection(section){
  case "businesses": q=await db.from("businesses").select("*").order("created_at",{ascending:false}).limit(100);break;
  case "association_applications":q=await db.from("association_applications").select("*").order("created_at",{ascending:false}).limit(100);break;
  case "advertising_requests":q=await db.from("advertising_requests").select("*").order("created_at",{ascending:false}).limit(100);break;
- case "commercial_subscriptions":q=await db.from("commercial_subscriptions").select("*,businesses(name,category),advertising_requests(advertiser_name,package_type)").order("created_at",{ascending:false}).limit(200);break;
+ case "commercial_subscriptions":q=await db.from("commercial_subscriptions").select("*,businesses(name,category),advertising_requests(advertiser_name,package_type),commercial_payments(id,amount_ars,provider,status,provider_payment_id,paid_at,created_at)").order("created_at",{ascending:false}).limit(200);break;
  case "community_posts":q=await db.from("community_posts").select("*").order("created_at",{ascending:false}).limit(100);break;
  case "adoptions":q=await db.from("adoptions").select("*").order("created_at",{ascending:false}).limit(100);break;
  case "content_reports":q=await db.from("content_reports").select("*").order("created_at",{ascending:false}).limit(100);break;
@@ -82,7 +82,10 @@ async function openSection(section){
 function titleFor(x){if(currentSection==="association_applications")return x.business_name||"Solicitud";if(currentSection==="commercial_subscriptions")return x.businesses?.name||x.advertising_requests?.advertiser_name||"Suscripción";if(currentSection==="content_reports")return "Denuncia: "+(x.content_type||"contenido");return x.advertiser_name||x.name||x.title||x.pet_name||x.email||x.body||"Registro"}
 function detailFor(x){
  const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
- return (fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
+ let html=(fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
+ if(currentSection==="advertising_requests") html+='<div class="notice"><b>Comprobante de pago:</b> esta solicitud no admite adjuntar comprobantes. En esta etapa solo se revisa el material; el pago se controla en “Planes y pagos” cuando exista una suscripción.</div>';
+ if(currentSection==="commercial_subscriptions") { const ps=Array.isArray(x.commercial_payments)?x.commercial_payments:[]; html+='<div><b>Historial de pagos:</b> '+(ps.length?ps.map(p=>esc(p.status)+" · "+money(p.amount_ars)+" · "+esc(p.provider)+" · "+esc(p.paid_at||p.created_at)).join(" | "):"Sin pagos registrados")+"</div>"; }
+ return html;
 }
 function buttonsFor(x){
  const s=x.status;let h="";
@@ -111,21 +114,21 @@ async function runAction(action,x){
  try{setBusy(true);
  switch(action){
  case "files":await openFiles(x);break;
- case "approveAd":await db.rpc("admin_approve_advertising_request",{p_request_id:id});notify("Material aprobado. La solicitud queda pendiente de pago.");break;
- case "rejectAd":await db.from("advertising_requests").update({status:"rejected"}).eq("id",id);notify("Solicitud rechazada.");break;
- case "approveAssoc":await db.from("association_applications").update({status:"approved"}).eq("id",id);notify("Adhesión aprobada. Verificá la ficha del comercio y el plan.");break;
- case "needsInfo":await db.from("association_applications").update({status:"needs_info"}).eq("id",id);notify("Solicitud marcada para pedir información.");break;
- case "rejectAssoc":await db.from("association_applications").update({status:"rejected"}).eq("id",id);notify("Solicitud rechazada.");break;
- case "approveBusiness":await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});notify("Comercio aprobado y plan gestionado por el sistema.");break;
- case "rejectBusiness":await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});notify("Comercio rechazado.");break;
+ case "approveAd":{const {error}=await db.rpc("admin_approve_advertising_request",{p_request_id:id});if(error)throw error;notify("Material aprobado. La solicitud queda pendiente de pago.");break;}
+ case "rejectAd":{const {error}=await db.from("advertising_requests").update({status:"rejected"}).eq("id",id);if(error)throw error;notify("Solicitud rechazada.");break;}
+ case "approveAssoc":throw new Error("La aprobación de adhesiones debe realizarse desde el módulo de Comercios para vincular la ficha y activar correctamente el plan. Esta acción directa fue deshabilitada.");
+ case "needsInfo":{const {error}=await db.from("association_applications").update({status:"needs_info"}).eq("id",id);if(error)throw error;notify("Solicitud marcada para pedir información.");break;}
+ case "rejectAssoc":{const {error}=await db.from("association_applications").update({status:"rejected"}).eq("id",id);if(error)throw error;notify("Solicitud rechazada.");break;}
+ case "approveBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});if(error)throw error;notify("Comercio aprobado y plan gestionado por el sistema.");break;}
+ case "rejectBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});if(error)throw error;notify("Comercio rechazado.");break;}
  case "recordPayment":await recordPayment(x);break;
- case "publish":await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:id}});notify("Publicación ejecutada o reintentada.");break;
+ case "publish":{const {data,error}=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error);notify("Publicación ejecutada o reintentada.");break;}
  case "medal":await db.rpc("admin_set_advertiser_honorary_medal",{p_request_id:x.advertising_request_id,p_awarded:!x.honorary_medal});notify(x.honorary_medal?"Medalla retirada.":"Medalla honorífica otorgada.");break;
- case "togglePost":await db.from("community_posts").update({is_visible:!x.is_visible,updated_at:new Date().toISOString()}).eq("id",id);notify("Publicación actualizada.");break;
+ case "togglePost":{const {error}=await db.from("community_posts").update({is_visible:!x.is_visible,updated_at:new Date().toISOString()}).eq("id",id);if(error)throw error;notify("Publicación actualizada.");break;}
  case "editPost":await editPost(x);break;
- case "deletePost":if(confirm("¿Eliminar esta publicación?")){await db.from("community_posts").delete().eq("id",id);notify("Publicación eliminada.")}break;
- case "resolveReport":await db.from("content_reports").update({status:"resolved"}).eq("id",id);notify("Denuncia marcada como revisada.");break;
- case "dismissReport":await db.from("content_reports").update({status:"dismissed"}).eq("id",id);notify("Denuncia descartada.");break;
+ case "deletePost":if(confirm("¿Eliminar esta publicación?")){const {error}=await db.from("community_posts").delete().eq("id",id);if(error)throw error;notify("Publicación eliminada.")}break;
+ case "resolveReport":{const {error}=await db.from("content_reports").update({status:"resolved"}).eq("id",id);if(error)throw error;notify("Denuncia marcada como revisada.");break;}
+ case "dismissReport":{const {error}=await db.from("content_reports").update({status:"dismissed"}).eq("id",id);if(error)throw error;notify("Denuncia descartada.");break;}
  case "removeAdmin":if(confirm("¿Quitar permisos de administrador a "+x.email+"?")){await db.rpc("admin_remove_admin_by_email",{p_email:x.email});notify("Permisos eliminados.")}break;
  }
  }catch(e){notify("No se pudo completar la acción: "+(e.message||e))}
