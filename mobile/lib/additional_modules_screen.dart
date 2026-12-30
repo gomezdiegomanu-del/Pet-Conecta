@@ -1123,8 +1123,19 @@ class _AdminScreenState extends State<AdminScreen> {
             .select('id').eq('business_id', id).maybeSingle();
         if (existing == null) {
           final category = item['category']?.toString() ?? '';
-          final planCode = category == 'pet_shop' ? 'petshop_presencia'
+          final approvedApplication = await _db.from('association_applications')
+              .select('plan_code')
+              .eq('business_name', item['name'])
+              .eq('status', 'approved')
+              .order('created_at', ascending: false)
+              .limit(1)
+              .maybeSingle();
+          final selectedPlan = approvedApplication?['plan_code']?.toString();
+          final defaultPlan = category == 'pet_shop' ? 'petshop_presencia'
               : category == 'veterinary' ? 'vet_presencia' : 'service_presencia';
+          final planCode = selectedPlan != null && selectedPlan.isNotEmpty
+              ? selectedPlan
+              : defaultPlan;
           await _db.rpc('admin_activate_business_plan', params: {
             'p_business_id': id,
             'p_plan_code': planCode,
