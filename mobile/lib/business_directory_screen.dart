@@ -110,6 +110,13 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       final promotions = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
         try {
+          final publicPlanRows = await _db.rpc('public_business_plan_status', params: {
+            'p_business_ids': ids,
+          });
+          for (final row in publicPlanRows) {
+            final item = Map<String, dynamic>.from(row);
+            subscriptions[item['business_id'].toString()] = item;
+          }
           final subscriptionRows = await _db
               .from('commercial_subscriptions')
               .select('business_id,plan_code,status,due_on,amount_ars,pending_plan_code,pending_amount_ars')
