@@ -32,6 +32,26 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <section class="plans-section" id="planes"><div class="wrap"><div class="section-head"><div class="kicker">Elegí cómo participar</div><h2>Planes y tipos de adherentes</h2><p>Opciones pensadas para negocios del sector y marcas que quieren llegar a personas que aman a sus mascotas.</p></div>
 <div class="tabs" role="tablist" aria-label="Tipo de adherente"><button class="tab active" data-category="veterinaria">Veterinarias</button><button class="tab" data-category="pet_shop">PET SHOP</button><button class="tab" data-category="anunciante_local">Anunciante local</button><button class="tab" data-category="anunciante_nacional">Anunciante nacional</button></div>
 <div class="plan-grid" id="planGrid" aria-live="polite"></div>
+<div class="form-wrap" id="advertiserRequest" hidden style="margin-top:24px">
+  <div class="section-head"><div class="kicker">Solicitud de auspicio</div><h2>Presentá tu publicidad</h2><p>Elegí un paquete, confirmá el importe publicado y adjuntá el flyer que querés presentar. La solicitud queda pendiente de revisión; la fecha y duración de publicación las define PET CONECTA.</p></div>
+  <div class="selected-summary" id="adSelectedSummary">Elegí un paquete de publicidad.</div>
+  <form id="advertisingForm">
+    <div class="form-grid">
+      <div class="field"><label for="adBusiness">Empresa / anunciante *</label><input id="adBusiness" name="advertiser_name" required maxlength="160"></div>
+      <div class="field"><label for="adContact">Persona de contacto *</label><input id="adContact" name="contact_name" required maxlength="120"></div>
+      <div class="field"><label for="adEmail">Correo electrónico *</label><input id="adEmail" name="contact_email" type="email" required maxlength="254"></div>
+      <div class="field"><label for="adPhone">Teléfono / WhatsApp *</label><input id="adPhone" name="phone" required maxlength="40"></div>
+      <div class="field"><label for="adLocality">Localidad</label><input id="adLocality" name="locality" maxlength="100"></div>
+      <div class="field"><label for="adProvince">Provincia</label><input id="adProvince" name="province" maxlength="100"></div>
+      <div class="field"><label for="adType">Tipo de auspicio *</label><input id="adType" readonly></div>
+      <div class="field"><label for="adAmount">Monto según tarifa publicada *</label><input id="adAmount" readonly></div>
+      <div class="field full"><label for="adFlyer">Flyer / propaganda (JPG, PNG o WEBP) *</label><input id="adFlyer" name="flyer" type="file" accept="image/jpeg,image/png,image/webp" required><small>Imagen de hasta 10 MB. La publicación se activa solamente después de revisar y aprobar la solicitud.</small></div>
+      <div class="field full"><label for="adNotes">Comentario (opcional)</label><textarea id="adNotes" name="notes" rows="3" maxlength="1000" placeholder="Podés indicar algún detalle sobre la campaña."></textarea></div>
+    </div>
+    <label class="check"><input type="checkbox" id="adConsent" required><span>Autorizo a PET CONECTA a utilizar estos datos y el flyer para evaluar esta solicitud de auspicio.</span></label>
+    <div class="submit-row"><button class="btn green" id="adSubmitButton" type="submit">Enviar solicitud de auspicio</button><span class="status-msg" id="adFormStatus" role="status" aria-live="polite"></span></div>
+  </form>
+</div>
 <p class="hint">Veterinarias y PET SHOP: inscripción única de $ 10.000. Planes mensuales: Presencia GRATIS, Destacado $ 9.900, Premium $ 19.900 y Multisucursal $ 34.900. Publicidad: Local $ 49.000, Regional $ 99.000 y Nacional $ 199.000 por mes. La contratación y activación se coordinan con PET CONECTA.</p></div></section>
 <section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Primero confirmamos, después pagás</h2><p>No necesitás transferir ni adjuntar comprobantes al enviar la solicitud.</p></div><div class="transfer"><div><h3>¿Qué pasa después de enviar la solicitud?</h3><p>El equipo de PET CONECTA revisará tus datos y te contactará al correo que informaste. Si la solicitud es aprobada, recibirás la confirmación del plan y del importe final, junto con el alias de Mercado Pago, el CBU y las instrucciones para realizar la transferencia y enviar el comprobante.</p></div><div class="transfer-note"><strong>Importante</strong><br>Alias y CBU se informan individualmente después de aprobar la solicitud y confirmar el importe. No realices transferencias anticipadas.</div></div></div></section>
 <section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>Completá tus datos para iniciar la solicitud. No se solicita ningún comprobante en esta etapa.</p></div><div class="form-wrap">
@@ -111,9 +131,13 @@ function renderPlans(){
     card.querySelector("button").addEventListener("click",()=>{
       selectedPlan=plan;
       if(isAdvertiser){
-        const subject=encodeURIComponent("Solicitud de publicidad "+plan.name+" - PET CONECTA");
-        const body=encodeURIComponent("Hola, quiero consultar por el paquete "+plan.name+" de publicidad en PET CONECTA. Precio publicado: "+plan.price+" por mes. Alcance: "+plan.scope+".");
-        window.location.href="mailto:petconecta7@gmail.com?subject="+subject+"&body="+body;
+        const amount=Number(plan.price.replace(/[^0-9]/g,""));
+        document.getElementById("adSelectedSummary").textContent="Paquete "+plan.name+" · "+plan.scope+" · "+plan.price+" por mes.";
+        document.getElementById("adType").value=plan.name+" · "+plan.scope;
+        document.getElementById("adAmount").value=plan.price+" por mes";
+        document.getElementById("advertiserRequest").dataset.packageType=plan.code.replace("ad_","");
+        document.getElementById("advertiserRequest").dataset.amount=String(amount);
+        document.getElementById("advertiserRequest").scrollIntoView({behavior:"smooth",block:"start"});
         return;
       }
       document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.category===selectedCategory));
@@ -131,6 +155,42 @@ document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>
   }
 }));
 renderPlans();
+
+document.getElementById("advertisingForm").addEventListener("submit",async(event)=>{
+  event.preventDefault();
+  const form=event.currentTarget, status=document.getElementById("adFormStatus"), button=document.getElementById("adSubmitButton");
+  const file=document.getElementById("adFlyer").files[0], request=document.getElementById("advertiserRequest");
+  if(!request.dataset.packageType||!request.dataset.amount){status.textContent="Primero elegí un paquete de publicidad.";status.className="status-msg error";return;}
+  if(!form.reportValidity())return;
+  if(!file){status.textContent="Adjuntá el flyer de tu publicidad.";status.className="status-msg error";return;}
+  if(file.size>10*1024*1024){status.textContent="El flyer supera el límite de 10 MB.";status.className="status-msg error";return;}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){status.textContent="Usá un flyer JPG, PNG o WEBP.";status.className="status-msg error";return;}
+  button.disabled=true;button.textContent="Enviando...";status.textContent="Subiendo el flyer y registrando la solicitud...";status.className="status-msg";
+  const id=crypto.randomUUID(), ext=file.name.split(".").pop().toLowerCase(), path="advertiser-requests/"+id+"."+ext;
+  try{
+    const upload=await supabaseClient.storage.from("app-announcements").upload(path,file,{contentType:file.type,upsert:false});
+    if(upload.error)throw upload.error;
+    const result=await supabaseClient.from("advertising_requests").insert({
+      advertiser_name:form.elements["advertiser_name"].value.trim(),
+      contact_name:form.elements["contact_name"].value.trim(),
+      contact_email:form.elements["contact_email"].value.trim(),
+      phone:form.elements["phone"].value.trim(),
+      package_type:request.dataset.packageType,amount_ars:Number(request.dataset.amount),flyer_path:path,
+      locality:form.elements["locality"].value.trim()||null,province:form.elements["province"].value.trim()||null,
+      notes:form.elements["notes"].value.trim()||null,status:"pending_review"
+    });
+    if(result.error)throw result.error;
+    form.reset();status.textContent="¡Solicitud recibida! Revisaremos el flyer y nos comunicaremos para coordinar la aprobación, el pago y las fechas de publicación.";
+    status.className="status-msg";button.textContent="Solicitud enviada";
+    request.dataset.packageType="";request.dataset.amount="";
+    document.getElementById("adSelectedSummary").textContent="Solicitud recibida y pendiente de revisión.";
+  }catch(error){
+    console.error(error);await supabaseClient.storage.from("app-announcements").remove([path]).catch(()=>{});
+    status.textContent="No pudimos registrar la solicitud. Revisá tu conexión e intentá nuevamente.";status.className="status-msg error";
+    button.disabled=false;button.textContent="Enviar solicitud de auspicio";
+  }
+});
+
 document.getElementById("associationForm").addEventListener("submit",async(event)=>{
   event.preventDefault();
   const status=document.getElementById("formStatus");
