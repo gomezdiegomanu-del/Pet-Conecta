@@ -50,7 +50,8 @@ Deno.serve(async (req: Request) => {
       return Response.json({ error: "Datos de pago incompletos o moneda incorrecta." }, { status: 400 });
     }
     const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
-    const serviceKey = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+      (secretKeys ? JSON.parse(secretKeys).default : "");
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
     const { data: paymentRow, error } = await admin.rpc("process_commercial_payment_webhook", {
       p_subscription_id: subscriptionId,
