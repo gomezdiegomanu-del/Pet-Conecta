@@ -86,9 +86,9 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     final whatsapp = TextEditingController(text: ad?['whatsapp']?.toString() ?? '');
     final link = TextEditingController(text: ad?['link_url']?.toString() ?? '');
     final duration = TextEditingController(text: (ad?['duration_value'] ?? 7).toString());
-    String type = ad?['advertiser_type']?.toString() ?? request?['package_type']?.toString() == 'national' ? 'national' : 'local';
+    String type = ad?['advertiser_type']?.toString() ?? ((request?['package_type']?.toString() == 'national') ? 'national' : 'local');
     String unit = ad?['duration_unit']?.toString() ?? 'days';
-    String status = ad?['status']?.toString() ?? 'blocked';
+    String status = ad?['status']?.toString() ?? (request == null ? 'draft' : 'blocked');
     if (request != null) {
       try {
         final subscription = await db.from('commercial_subscriptions')
