@@ -125,13 +125,13 @@ async function runAction(action,x){
  case "rejectBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});if(error)throw error;notify("Comercio rechazado.");break;}
  case "recordPayment":await recordPayment(x);break;
  case "publish":{const {data,error}=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error);notify("Publicación ejecutada o reintentada.");break;}
- case "medal":await db.rpc("admin_set_advertiser_honorary_medal",{p_request_id:x.advertising_request_id,p_awarded:!x.honorary_medal});notify(x.honorary_medal?"Medalla retirada.":"Medalla honorífica otorgada.");break;
+ case "medal":{const {error}=await db.rpc("admin_set_advertiser_honorary_medal",{p_request_id:x.advertising_request_id,p_awarded:!x.honorary_medal});if(error)throw error;notify(x.honorary_medal?"Medalla retirada.":"Medalla honorífica otorgada.");break;}
  case "togglePost":{const {error}=await db.from("community_posts").update({is_visible:!x.is_visible,updated_at:new Date().toISOString()}).eq("id",id);if(error)throw error;notify("Publicación actualizada.");break;}
  case "editPost":await editPost(x);break;
  case "deletePost":if(confirm("¿Eliminar esta publicación?")){const {error}=await db.from("community_posts").delete().eq("id",id);if(error)throw error;notify("Publicación eliminada.")}break;
  case "resolveReport":{const {error}=await db.from("content_reports").update({status:"resolved"}).eq("id",id);if(error)throw error;notify("Denuncia marcada como revisada.");break;}
  case "dismissReport":{const {error}=await db.from("content_reports").update({status:"dismissed"}).eq("id",id);if(error)throw error;notify("Denuncia descartada.");break;}
- case "removeAdmin":if(confirm("¿Quitar permisos de administrador a "+x.email+"?")){await db.rpc("admin_remove_admin_by_email",{p_email:x.email});notify("Permisos eliminados.")}break;
+ case "removeAdmin":if(confirm("¿Quitar permisos de administrador a "+x.email+"?")){const {error}=await db.rpc("admin_remove_admin_by_email",{p_email:x.email});if(error)throw error;notify("Permisos eliminados.")}break;
  }
  }catch(e){notify("No se pudo completar la acción: "+(e.message||e))}
  finally{setBusy(false);await openSection(currentSection)}
@@ -177,7 +177,7 @@ async function recordPayment(x){
  const amount=Number(val);if(!Number.isInteger(amount)||amount<=0)throw new Error("Ingresá un importe válido.");
  const {error}=await db.rpc("admin_record_commercial_payment",{p_subscription_id:x.id,p_amount_ars:amount,p_provider:"manual",p_provider_payment_id:null,p_metadata:{source:"web_admin_panel"}});
  if(error)throw error;
- if(x.advertising_request_id){try{const result=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:x.id}});if(result.error)throw result.error;notify("Pago registrado y publicación solicitada.")}catch(e){notify("Pago registrado. La publicación quedó pendiente; usá Publicar / reintentar. "+e.message)}}
+ if(x.advertising_request_id){try{const result=await db.functions.invoke("publish-advertiser-campaign",{body:{subscription_id:x.id}});if(result.error)throw result.error;if(result.data?.error)throw new Error(result.data.error);notify("Pago registrado y publicación solicitada.")}catch(e){notify("Pago registrado. La publicación quedó pendiente; usá Publicar / reintentar. "+e.message)}}
  else notify("Pago registrado. El plan se renovó/reactivó.");
 }
 async function editPost(x){const value=prompt("Editar publicación:",x.body||"");if(value===null)return;if(value.trim().length<5)throw new Error("El texto debe tener al menos 5 caracteres.");const {error}=await db.from("community_posts").update({body:value.trim(),updated_at:new Date().toISOString()}).eq("id",x.id);if(error)throw error;notify("Publicación editada.")}
