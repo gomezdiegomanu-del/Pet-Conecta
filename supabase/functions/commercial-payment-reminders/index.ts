@@ -34,15 +34,18 @@ Deno.serve(async(req:Request)=>{
   const brevoKey=Deno.env.get("BREVO_API_KEY");
   if(!brevoKey)return Response.json({error:"Falta configurar BREVO_API_KEY en Supabase Edge Function Secrets.",expired_check:expiryError?"warning":"ok"},{status:503,headers:cors});
   if(new URL(req.url).searchParams.get("health_check")==="true"){
-   const mpToken=Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
+   const mpRaw=Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN")??"";
+   const mpToken=mpRaw.replace(/^Bearer\\s+/i,"").trim();
    if(!mpToken)return Response.json({ok:false,brevo:{configured:true,valid:null},mercado_pago:{configured:false,valid:false}},{status:503,headers:cors});
+   const sender=Deno.env.get("BREVO_SENDER_EMAIL")??"petconecta7@gmail.com";
    const [brevoCheck,mpCheck]=await Promise.all([
-    fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":brevoKey,"Content-Type":"application/json","accept":"application/json"},body:JSON.stringify({to:[]})})
+    fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":brevoKey,"Content-Type":"application/json","accept":"application/json"},body:JSON.stringify({sender:{name:Deno.env.get("BREVO_SENDER_NAME")??"PET CONECTA",email:sender},to:[],subject:"PET CONECTA health check",htmlContent:"test"})})
       .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.status===400||r.status===422,status:r.status,message:String(d.message??d.code??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"})),
     fetch("https://api.mercadopago.com/checkout/preferences",{method:"POST",headers:{Authorization:"Bearer "+mpToken,"Content-Type":"application/json"},body:JSON.stringify({items:[]})})
       .then(async r=>{const d=await r.json().catch(()=>({}));return {valid:r.status===400||r.status===422,status:r.status,message:String(d.message??d.error??d.cause?.[0]?.description??"").slice(0,240)}}).catch(()=>({valid:false,status:0,message:"network_error"}))
    ]);
-   return Response.json({ok:brevoCheck.valid&&mpCheck.valid,brevo:brevoCheck,mercado_pago:mpCheck},{status:brevoCheck.valid&&mpCheck.valid?200:502,headers:cors});
+   const tokenFormat=mpToken.startsWith("APP_USR-")?"APP_USR":mpToken.startsWith("TEST-")?"TEST":"other";
+   return Response.json({ok:brevoCheck.valid&&mpCheck.valid,brevo:brevoCheck,mercado_pago:{...mpCheck,token_format:tokenFormat,had_bearer_prefix:mpRaw!==mpToken}},{status:brevoCheck.valid&&mpCheck.valid?200:502,headers:cors});
   }
   const sender=Deno.env.get("BREVO_SENDER_EMAIL")??"petconecta7@gmail.com";
   const today=localDate(0),threeDays=localDate(3),yesterday=localDate(-1);
