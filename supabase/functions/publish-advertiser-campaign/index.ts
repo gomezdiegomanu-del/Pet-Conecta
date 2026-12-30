@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
     if (requestError || !request) {
       return Response.json({ error: "No se encontró la solicitud del auspiciante." }, { status: 404, headers: cors });
     }
-    if (request.status !== "approved" && request.status !== "published") {
+    if (!["approved", "published", "suspended"].includes(request.status)) {
       return Response.json({ error: "El material todavía no fue aprobado por administración." }, { status: 409, headers: cors });
     }
 
