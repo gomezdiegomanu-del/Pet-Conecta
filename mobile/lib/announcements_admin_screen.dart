@@ -13,6 +13,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
   bool loading = true, busy = false;
   String? error;
   List<Map<String, dynamic>> ads = [];
+  List<Map<String, dynamic>> requests = [];
   final Map<String, Map<String, int>> metrics = {};
 
   @override
@@ -31,6 +32,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
       final allowed = await db.rpc('is_admin') as bool? ?? false;
       if (!allowed) throw Exception('Esta cuenta no tiene permisos de administración.');
       final rows = await db.from('app_announcements').select('*').order('created_at', ascending: false).limit(200);
+      final requestRows = await db.from('advertising_requests').select('*').order('created_at', ascending: false).limit(100);
       final events = await db.from('announcement_events').select('announcement_id,event_type');
       metrics.clear();
       for (final event in events) {
@@ -40,7 +42,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
         counts[type] = (counts[type] ?? 0) + 1;
       }
       if (!mounted) return;
-      setState(() { ads = List<Map<String, dynamic>>.from(rows); loading = false; });
+      setState(() { ads = List<Map<String, dynamic>>.from(rows); requests = List<Map<String, dynamic>>.from(requestRows); loading = false; });
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
     }
@@ -203,6 +205,19 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     finally { if (mounted) setState(() => busy = false); }
   }
 
+  Future<void> _requestStatus(Map<String, dynamic> request, String status) async {
+    setState(() => busy = true);
+    try {
+      await db.from('advertising_requests').update({'status': status}).eq('id', request['id']);
+      message(status == 'approved' ? 'Solicitud aprobada. Ahora podés programar la campaña.' : 'Solicitud rechazada.');
+      await _load();
+    } catch (e) {
+      message('No se pudo actualizar la solicitud: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _delete(Map<String, dynamic> ad) async {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Eliminar anuncio'),
@@ -233,7 +248,23 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
       ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Reintentar'))])))
       : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
         const SizedBox(height: 12),
-        const Text('Campañas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
+        const Text('Solicitudes de auspicio', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
+        if (requests.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No hay solicitudes de auspicio pendientes.')),
+        ...requests.map((request) {
+          final flyerPath = request['flyer_path']?.toString() ?? '';
+          final flyerUrl = flyerPath.isEmpty ? '' : db.storage.from('app-announcements').getPublicUrl(flyerPath);
+          final package = switch (request['package_type']?.toString()) {
+            'local' => 'Local',
+            'regional' => 'Regional',
+            'national' => 'Nacional',
+            _ => 'Publicidad',
+          };
+          final requestStatus = request['status']?.toString() ?? 'pending_review';
+          return Card(color: Colors.white, margin: const EdgeInsets.only(top: 10, bottom: 8), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(request['advertiser_name']?.toString() ?? 'Anunciante', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF174B3A))),
+            Text('Contacto: ' + (request['contact_name']?.toString() ?? '') + ' · ' + (request['phone']?.toString() ?? '')),
+            Text(request['contact_email']?.toString() ?? ''),
+            Text('Paquete $package · \
         if (ads.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay anuncios cargados.')),
         ...ads.map((ad) {
           final id = ad['id'].toString();
@@ -251,7 +282,62 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
                 Text(ad['advertiser_name']?.toString() ?? 'Sin anunciante'),
                 Text(ad['advertiser_type'] == 'national' ? 'Nacional' : 'Local' + ((ad['city'] ?? '').toString().isEmpty ? '' : ' · ' + ad['city'].toString() + ', ' + (ad['province'] ?? '').toString()), style: const TextStyle(color: Colors.black54, fontSize: 12)),
                 Text(_stateLabel(state) + ' · Vence: ' + _date(ad['expires_at']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                Text(seconds.toString() + ' segundos por aparición · ' + (ad['price_ars'] == null ? 'Precio pendiente' : '\$' + ad['price_ars'].toString() + ' ARS por aparición'), style: const TextStyle(fontSize: 12)),
+                Text(seconds.toString() + ' segundos por aparición', style: const TextStyle(fontSize: 12)),
+              ])),
+            ]),
+            const SizedBox(height: 10),
+            Wrap(spacing: 12, runSpacing: 5, children: [
+              Text('Vistas: ' + (m['impression'] ?? 0).toString()),
+              Text('Clics: ' + (m['click'] ?? 0).toString()),
+              Text('WhatsApp: ' + (m['whatsapp_click'] ?? 0).toString()),
+              Text('Web: ' + (m['website_click'] ?? 0).toString()),
+            ]),
+            const Divider(height: 18),
+            Wrap(spacing: 2, runSpacing: 0, children: [
+              TextButton.icon(onPressed: busy ? null : () => _edit(ad), icon: const Icon(Icons.edit_outlined), label: const Text('Editar')),
+              if (state != 'active') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'active'), icon: const Icon(Icons.play_arrow), label: const Text('Activar / renovar')),
+              if (state == 'active') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'paused'), icon: const Icon(Icons.pause), label: const Text('Pausar')),
+              if (state != 'blocked') TextButton.icon(onPressed: busy ? null : () => _status(ad, 'blocked'), icon: const Icon(Icons.block), label: const Text('Bloquear')),
+              TextButton.icon(onPressed: busy ? null : () => _delete(ad), icon: const Icon(Icons.delete_outline), label: const Text('Eliminar')),
+            ]),
+          ])));
+        }),
+      ]),
+  );
+
+}
+ + (request['amount_ars']?.toString() ?? '0') + ' por mes'),
+            if ((request['locality'] ?? '').toString().isNotEmpty || (request['province'] ?? '').toString().isNotEmpty)
+              Text([request['locality'], request['province']].where((v) => v != null && v.toString().isNotEmpty).join(', ')),
+            if (flyerUrl.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(flyerUrl, height: 130, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Text('No se pudo mostrar el flyer.')))),
+            Text('Estado: ' + (requestStatus == 'pending_review' ? 'Pendiente de revisión' : requestStatus == 'approved' ? 'Aprobada' : requestStatus == 'rejected' ? 'Rechazada' : 'Requiere información'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (requestStatus == 'pending_review') Wrap(spacing: 8, children: [
+              TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'approved'), icon: const Icon(Icons.check_circle_outline), label: const Text('Aprobar solicitud')),
+              TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'rejected'), icon: const Icon(Icons.cancel_outlined), label: const Text('Rechazar')),
+            ]),
+          ])));
+        }),
+        const SizedBox(height: 14),
+        const Divider(),
+        const Text('Campañas publicadas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Color(0xFF174B3A))),
+        if (ads.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Todavía no hay anuncios cargados.')),
+        ...ads.map((ad) {
+          final id = ad['id'].toString();
+          final state = _state(ad);
+          final m = metrics[id] ?? const {};
+          final seconds = (ad['display_seconds'] as num?)?.toInt() ?? 10;
+          return Card(color: Colors.white, margin: const EdgeInsets.only(top: 10), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if ((ad['image_url'] ?? '').toString().isNotEmpty) (ad['media_type'] == 'video'
+                ? Container(width: 72, height: 72, decoration: BoxDecoration(color: const Color(0xFFE5F0E9), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.video_file_outlined, color: Color(0xFF174B3A), size: 32))
+                : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(ad['image_url'].toString(), width: 72, height: 72, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 72, height: 72, child: Icon(Icons.image_not_supported))))),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(ad['title']?.toString() ?? 'Anuncio', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF174B3A), fontSize: 16)),
+                Text(ad['advertiser_name']?.toString() ?? 'Sin anunciante'),
+                Text(ad['advertiser_type'] == 'national' ? 'Nacional' : 'Local' + ((ad['city'] ?? '').toString().isEmpty ? '' : ' · ' + ad['city'].toString() + ', ' + (ad['province'] ?? '').toString()), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                Text(_stateLabel(state) + ' · Vence: ' + _date(ad['expires_at']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(seconds.toString() + ' segundos por aparición', style: const TextStyle(fontSize: 12)),
               ])),
             ]),
             const SizedBox(height: 10),
