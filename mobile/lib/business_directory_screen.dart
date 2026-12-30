@@ -26,6 +26,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
   List<Map<String, dynamic>> _businesses = [];
   final Map<String, List<Map<String, dynamic>>> _servicesByBusiness = {};
   final Map<String, Map<String, dynamic>> _subscriptionByBusiness = {};
+  final Map<String, List<Map<String, dynamic>>> _promotionsByBusiness = {};
   bool _loading = true;
   String? _error;
 
@@ -106,6 +107,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       final ids = businessRows.map((b) => b['id'].toString()).toList();
       final grouped = <String, List<Map<String, dynamic>>>{};
       final subscriptions = <String, Map<String, dynamic>>{};
+      final promotions = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
         try {
           final subscriptionRows = await _db
@@ -119,7 +121,37 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
         } catch (_) {
           // El directorio sigue disponible si no hay una suscripción creada.
         }
+        try {
+          final promotionRows = await _db
+              .from('business_promotions')
+              .select('id,business_id,title,description,image_url,starts_at,ends_at,status')
+              .inFilter('business_id', ids)
+              .inFilter('status', ['active', 'scheduled'])
+              .order('starts_at');
+          for (final row in promotionRows) {
+            final item = Map<String, dynamic>.from(row);
+            (promotions[item['business_id'].toString()] ??= []).add(item);
+          }
+        } catch (_) {
+          // La ficha sigue disponible si no tiene promociones.
+        }
+        try {
+          await _db.rpc('record_business_analytics_events', params: {
+            'p_business_ids': ids,
+            'p_event_type': 'impression',
+          });
+        } catch (_) {}
       }
+      businessRows.sort((a, b) {
+        final localityA = [a['province'], a['city'], a['locality']].whereType<Object>().join(' ').toLowerCase();
+        final localityB = [b['province'], b['city'], b['locality']].whereType<Object>().join(' ').toLowerCase();
+        final localityOrder = localityA.compareTo(localityB);
+        if (localityOrder != 0) return localityOrder;
+        final rankA = _businessPlanRank(subscriptions[a['id'].toString()]);
+        final rankB = _businessPlanRank(subscriptions[b['id'].toString()]);
+        if (rankA != rankB) return rankB.compareTo(rankA);
+        return (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString());
+      });
 
       // Los servicios son complementarios: si falla su consulta, el
       // directorio principal igualmente debe mostrarse.
@@ -151,6 +183,9 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
         _subscriptionByBusiness
           ..clear()
           ..addAll(subscriptions);
+        _promotionsByBusiness
+          ..clear()
+          ..addAll(promotions);
         _loading = false;
         _error = null;
       });
@@ -183,6 +218,184 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
               b['services'],
             ].whereType<Object>().join(' ').toLowerCase().contains(q))
         .toList();
+  }
+
+  int _businessPlanRank(Map<String, dynamic>? sub) {
+    if (sub == null || sub['status'] != 'active') return 0;
+    final plan = sub['plan_code']?.toString() ?? '';
+    if (plan.endsWith('_premium') || plan.endsWith('_multisucursal')) return 3;
+    if (plan.endsWith('_destacado')) return 2;
+    return 1;
+  }
+
+  String? _businessPlanBadge(Map<String, dynamic> business) {
+    final sub = _subscriptionByBusiness[business['id'].toString()];
+    if (sub == null || sub['status'] != 'active' || (sub['amount_ars'] as num? ?? 0) <= 0) return null;
+    final plan = sub['plan_code']?.toString() ?? '';
+    if (plan.endsWith('_premium')) return 'PREMIUM';
+    if (plan.endsWith('_multisucursal')) return 'MULTISUCURSAL';
+    if (plan.endsWith('_destacado')) return 'DESTACADO';
+    return null;
+  }
+
+  int _promotionLimit(Map<String, dynamic> business) {
+    final sub = _subscriptionByBusiness[business['id'].toString()];
+    if (sub == null || sub['status'] != 'active') return 0;
+    final plan = sub['plan_code']?.toString() ?? '';
+    if (plan.endsWith('_premium') || plan.endsWith('_multisucursal')) return 10;
+    if (plan.endsWith('_destacado')) return 5;
+    return 0;
+  }
+
+  Future<void> _recordBusinessEvent(Map<String, dynamic> business, String event) async {
+    try {
+      await _db.rpc('record_business_analytics_events', params: {
+        'p_business_ids': [business['id']],
+        'p_event_type': event,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _showBusinessAnalytics(Map<String, dynamic> business) async {
+    try {
+      final rows = await _db.rpc('business_analytics_summary', params: {
+        'p_business_id': business['id'],
+      }) as List<dynamic>;
+      final totals = <String, int>{for (final row in rows) row['event_type'].toString(): (row['total'] as num).toInt()};
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Estadísticas · ${business['name']}'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            _analyticsLine('Visitas a la ficha', totals['impression'] ?? 0),
+            _analyticsLine('Clics en WhatsApp', totals['whatsapp_click'] ?? 0),
+            _analyticsLine('Clics en sitio web', totals['website_click'] ?? 0),
+            _analyticsLine('Clics en teléfono', totals['phone_click'] ?? 0),
+            _analyticsLine('Cómo llegar', totals['directions'] ?? 0),
+            const SizedBox(height: 8),
+            const Text('Datos de los últimos 30 días.', style: TextStyle(fontSize: 12, color: _businessMuted)),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+        ),
+      );
+    } catch (e) {
+      _message('No se pudieron cargar las estadísticas: $e');
+    }
+  }
+
+  Widget _analyticsLine(String label, int value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(children: [Expanded(child: Text(label)), Text(value.toString(), style: const TextStyle(fontWeight: FontWeight.bold))]),
+  );
+
+  Future<void> _manageBusinessPromotions(Map<String, dynamic> business) async {
+    try {
+      final rows = await _db.from('business_promotions')
+          .select('id,title,description,starts_at,ends_at,status')
+          .eq('business_id', business['id'])
+          .order('created_at', ascending: false);
+      final promotions = List<Map<String, dynamic>>.from(rows);
+      if (!mounted) return;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Promociones · ${business['name']}'),
+          content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Tu plan permite hasta ${_promotionLimit(business)} promociones activas.'),
+              if (promotions.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Todavía no cargaste promociones.')),
+              ...promotions.map((p) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(p['title']?.toString() ?? 'Promoción'),
+                subtitle: Text('${p['status']} · vence ${p['ends_at']?.toString().split('T').first ?? '—'}'),
+                onTap: () => Navigator.pop(ctx, 'edit:${p['id']}'),
+                trailing: IconButton(
+                  tooltip: 'Eliminar',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => Navigator.pop(ctx, 'delete:${p['id']}'),
+                ),
+              )),
+            ],
+          ))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+            FilledButton.icon(onPressed: () => Navigator.pop(ctx, 'new'), icon: const Icon(Icons.add), label: const Text('Nueva promoción')),
+          ],
+        ),
+      );
+      if (action == null || !mounted) return;
+      if (action == 'new') {
+        await _editBusinessPromotion(business);
+      } else if (action.startsWith('edit:')) {
+        final id = action.substring(5);
+        final selected = promotions.where((p) => p['id'].toString() == id).firstOrNull;
+        if (selected != null) await _editBusinessPromotion(business, selected);
+      } else if (action.startsWith('delete:')) {
+        final id = action.substring(7);
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Eliminar promoción'),
+            content: const Text('¿Querés eliminar esta promoción?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+            ],
+          ),
+        );
+        if (confirm == true) {
+          await _db.rpc('delete_business_promotion', params: {'p_promotion_id': id});
+        }
+      }
+      await _load();
+    } catch (e) {
+      _message('No se pudieron administrar las promociones: $e');
+    }
+  }
+
+  Future<void> _editBusinessPromotion(Map<String, dynamic> business, [Map<String, dynamic>? promotion]) async {
+    final title = TextEditingController(text: promotion?['title']?.toString() ?? '');
+    final description = TextEditingController(text: promotion?['description']?.toString() ?? '');
+    final days = TextEditingController(text: '30');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(promotion == null ? 'Nueva promoción' : 'Editar promoción'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: title, maxLength: 80, decoration: const InputDecoration(labelText: 'Título')),
+          TextField(controller: description, maxLines: 3, maxLength: 300, decoration: const InputDecoration(labelText: 'Descripción')),
+          TextField(controller: days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Vigencia en días (1 a 90)')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final duration = int.tryParse(days.text) ?? 30;
+      if (title.text.trim().length < 3 || duration < 1 || duration > 90) {
+        _message('Completá un título y una vigencia entre 1 y 90 días.');
+      } else {
+        final now = DateTime.now().toUtc();
+        await _db.rpc('save_business_promotion', params: {
+          'p_business_id': business['id'],
+          'p_title': title.text.trim(),
+          'p_description': description.text.trim(),
+          'p_image_url': promotion?['image_url'],
+          'p_starts_at': now.toIso8601String(),
+          'p_ends_at': now.add(Duration(days: duration)).toIso8601String(),
+          'p_active': true,
+          'p_promotion_id': promotion?['id'],
+        });
+        _message('Promoción guardada.');
+      }
+    }
+    title.dispose();
+    description.dispose();
+    days.dispose();
   }
 
   Future<void> _changePlan(Map<String, dynamic> business) async {
