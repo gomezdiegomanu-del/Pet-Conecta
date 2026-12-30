@@ -107,7 +107,7 @@ function buttonsFor(x){
 function supportsPublicationFilters(){return ["advertising_requests","association_applications","businesses","community_posts","adoptions","lost_found_reports","commercial_subscriptions"].includes(currentSection)}
 function recordGroup(x){
  const s=String(x.status||"").toLowerCase();
- if(currentSection==="commercial_subscriptions")return ["active","honorary"].includes(s)?"approved":(["pending","pending_payment","pending_review","blocked","expired","past_due"].includes(s)?"pending":"other");
+ if(currentSection==="commercial_subscriptions"){if(x.honorary_medal===true||s==="honorary")return "approved";if(Number(x.pending_amount_ars??x.initial_payment_ars??0)>0)return "pending";return s==="active"?"approved":(["pending","pending_payment","pending_review","blocked","expired","past_due"].includes(s)?"pending":"other")}
  if(currentSection==="community_posts")return x.is_visible?"approved":"pending";
  if(currentSection==="advertising_requests")return s==="published"?"approved":(["pending_review","approved","pending_payment","needs_info"].includes(s)?"pending":"other");
  if(currentSection==="businesses")return s==="approved"?"approved":(["pending","pending_review","needs_info"].includes(s)?"pending":"other");
