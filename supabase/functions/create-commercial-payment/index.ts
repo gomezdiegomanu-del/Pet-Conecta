@@ -17,9 +17,8 @@ Deno.serve(async (req: Request) => {
       ? JSON.parse(publishableKeys).default
       : (Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!);
     const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
-    const serviceKey = secretKeys
-      ? JSON.parse(secretKeys).default
-      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+      (secretKeys ? JSON.parse(secretKeys).default : "");
     const accessToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
     if (!accessToken) return Response.json({ error: "Falta configurar MERCADO_PAGO_ACCESS_TOKEN en Supabase." }, { status: 503, headers: cors });
     const authHeader = req.headers.get("Authorization");
