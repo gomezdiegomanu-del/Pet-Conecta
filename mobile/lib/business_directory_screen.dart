@@ -270,7 +270,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       }) as List<dynamic>;
       final totals = <String, int>{for (final row in rows) row['event_type'].toString(): (row['total'] as num).toInt()};
       if (!mounted) return;
-      final action = await showDialog<String>(
+      await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Estadísticas · ${business['name']}'),
@@ -419,7 +419,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
           .order('name');
       final branches = List<Map<String, dynamic>>.from(rows);
       if (!mounted) return;
-      await showDialog<void>(
+      final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Sucursales · ${business['name']}'),
