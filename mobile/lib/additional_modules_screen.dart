@@ -1577,7 +1577,7 @@ class _AdminScreenState extends State<AdminScreen> {
         _adminAction(
             Icons.campaign_outlined,
             'Anuncios y campañas',
-            'Crear, editar, activar, pausar y renovar anuncios locales y nacionales.',
+            'Gestionar campañas institucionales de PET CONECTA. Los auspiciantes se publican desde sus solicitudes y pagos.',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AnnouncementsAdminScreen()))),
         _adminAction(
             Icons.campaign_outlined,
