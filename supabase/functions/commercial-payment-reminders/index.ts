@@ -35,11 +35,11 @@ Deno.serve(async(req:Request)=>{
   if(!brevoKey)return Response.json({error:"Falta configurar BREVO_API_KEY en Supabase Edge Function Secrets.",expired_check:expiryError?"warning":"ok"},{status:503,headers:cors});
   const sender=Deno.env.get("BREVO_SENDER_EMAIL")??"petconecta7@gmail.com";
   const today=localDate(0),threeDays=localDate(3),yesterday=localDate(-1);
-  const {data:subs,error:listError}=await admin.from("commercial_subscriptions").select("id,business_id,advertising_request_id,plan_code,pending_plan_code,amount_ars,pending_amount_ars,status,due_on,honorary_medal").in("status",["active","blocked"]);
+  const {data:subs,error:listError}=await admin.from("commercial_subscriptions").select("id,business_id,advertising_request_id,plan_code,pending_plan_code,amount_ars,pending_amount_ars,initial_payment_ars,status,due_on,honorary_medal").in("status",["active","blocked"]);
   if(listError)throw listError;
   let sent=0,skipped=0;const failures:string[]=[];
   for(const sub of subs??[]){
-   if(sub.honorary_medal||Number(sub.pending_amount_ars??sub.amount_ars)<=0||!sub.due_on){skipped++;continue;}
+   if(sub.honorary_medal||Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars)<=0||!sub.due_on){skipped++;continue;}
    let type:"three_days_before"|"due_today"|"blocked"|null=null;
    if(sub.status==="active"&&sub.due_on===threeDays)type="three_days_before";
    if(sub.status==="active"&&sub.due_on===today)type="due_today";
@@ -62,7 +62,7 @@ Deno.serve(async(req:Request)=>{
    const {data:claim,error:claimError}=await admin.rpc("claim_commercial_reminder",{p_subscription_id:sub.id,p_reminder_type:type,p_due_on:sub.due_on,p_recipient_email:recipient});
    if(claimError){failures.push(`${sub.id}: ${claimError.message}`);continue;}
    if(!claim){skipped++;continue;}
-   const plan=planLabel(sub.pending_plan_code??sub.plan_code),amount=Number(sub.pending_amount_ars??sub.amount_ars);
+   const plan=planLabel(sub.pending_plan_code??sub.plan_code),amount=Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars);
    const due=new Date(`${sub.due_on}T12:00:00-03:00`).toLocaleDateString("es-AR",{timeZone:"America/Argentina/Cordoba"});
    let title="",message="";
    if(type==="three_days_before"){title="Tu cuota vence en 3 días";message=`Te recordamos que el plan ${plan} de ${businessName} vence el ${due}. Para mantener todos los beneficios activos, realizá el pago de ${money(amount)} antes del vencimiento.`;}
