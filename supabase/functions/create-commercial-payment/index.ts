@@ -12,8 +12,14 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: cors });
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const publishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+    const anonKey = publishableKeys
+      ? JSON.parse(publishableKeys).default
+      : (Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!);
+    const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const serviceKey = secretKeys
+      ? JSON.parse(secretKeys).default
+      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const accessToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
     if (!accessToken) return Response.json({ error: "Falta configurar MERCADO_PAGO_ACCESS_TOKEN en Supabase." }, { status: 503, headers: cors });
     const authHeader = req.headers.get("Authorization");
