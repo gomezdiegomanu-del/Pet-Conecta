@@ -49,7 +49,9 @@ Deno.serve(async (req: Request) => {
     if (!subscriptionId || !Number.isFinite(amount) || amount <= 0 || payment.currency_id !== "ARS") {
       return Response.json({ error: "Datos de pago incompletos o moneda incorrecta." }, { status: 400 });
     }
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const serviceKey = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
     const { data: paymentRow, error } = await admin.rpc("process_commercial_payment_webhook", {
       p_subscription_id: subscriptionId,
       p_amount_ars: amount,
