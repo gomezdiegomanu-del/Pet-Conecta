@@ -60,6 +60,15 @@ Deno.serve(async (req: Request) => {
       p_metadata: { payment_status: payment.status, currency_id: payment.currency_id, payer_id: payment.payer?.id ?? null }
     });
     if (error) return Response.json({ error: error.message }, { status: 500 });
+    const { data: paidSubscription, error: paidSubscriptionError } = await admin
+      .from("commercial_subscriptions")
+      .select("advertising_request_id")
+      .eq("id", subscriptionId)
+      .maybeSingle();
+    if (paidSubscriptionError) return Response.json({ error: paidSubscriptionError.message }, { status: 500 });
+    if (!paidSubscription?.advertising_request_id) {
+      return Response.json({ received: true, payment_record_id: paymentRow });
+    }
     const publishResponse = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/publish-advertiser-campaign`, {
       method: "POST",
       headers: {
