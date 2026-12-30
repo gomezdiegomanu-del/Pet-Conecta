@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
   try {
     const secret = Deno.env.get("MERCADO_PAGO_WEBHOOK_SECRET");
-    const accessToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
+    const accessToken = (Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN") ?? "").replace(/^Bearer\\s+/i, "").trim();
     if (!secret || !accessToken) return Response.json({ error: "Webhook no configurado." }, { status: 503 });
     const url = new URL(req.url);
     let body: Record<string, unknown> = {};
