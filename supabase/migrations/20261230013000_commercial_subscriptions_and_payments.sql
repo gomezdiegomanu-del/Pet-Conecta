@@ -182,7 +182,6 @@ begin
       when due_on is not null and due_on >= (v_now at time zone 'America/Argentina/Cordoba')::date and last_paid_at is not null then 'active'
       else 'blocked' end,
     starts_at=case when p_awarded then coalesce(starts_at,v_now) else starts_at end,
-    due_on=case when p_awarded then private.commercial_next_due_on(v_now) else due_on end,
     updated_at=v_now
   where id=v_sub.id;
   update public.app_announcements a set
