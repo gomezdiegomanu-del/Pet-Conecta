@@ -1428,7 +1428,8 @@ class _AdminScreenState extends State<AdminScreen> {
     if (_section == 'content_reports') {
       return 'Denuncia: ${item['content_type'] ?? 'contenido'}';
     }
-    return (item['email'] ??
+    return (item['advertiser_name'] ??
+            item['email'] ??
             item['name'] ??
             item['title'] ??
             item['pet_name'] ??
