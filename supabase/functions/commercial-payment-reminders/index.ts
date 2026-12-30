@@ -33,6 +33,17 @@ Deno.serve(async(req:Request)=>{
   if(expiryError)console.error("Subscription expiry check failed:",expiryError.message);
   const brevoKey=Deno.env.get("BREVO_API_KEY");
   if(!brevoKey)return Response.json({error:"Falta configurar BREVO_API_KEY en Supabase Edge Function Secrets.",expired_check:expiryError?"warning":"ok"},{status:503,headers:cors});
+  if(new URL(req.url).searchParams.get("health_check")==="true"){
+   const mpToken=Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN");
+   if(!mpToken)return Response.json({ok:false,brevo:{configured:true,valid:null},mercado_pago:{configured:false,valid:false}},{status:503,headers:cors});
+   const [brevoCheck,mpCheck]=await Promise.all([
+    fetch("https://api.brevo.com/v3/account",{headers:{"api-key":brevoKey,"accept":"application/json"}})
+      .then(r=>({valid:r.ok,status:r.status})).catch(()=>({valid:false,status:0})),
+    fetch("https://api.mercadopago.com/users/me",{headers:{Authorization:"Bearer "+mpToken}})
+      .then(r=>({valid:r.ok,status:r.status})).catch(()=>({valid:false,status:0}))
+   ]);
+   return Response.json({ok:brevoCheck.valid&&mpCheck.valid,brevo:brevoCheck,mercado_pago:mpCheck},{status:brevoCheck.valid&&mpCheck.valid?200:502,headers:cors});
+  }
   const sender=Deno.env.get("BREVO_SENDER_EMAIL")??"petconecta7@gmail.com";
   const today=localDate(0),threeDays=localDate(3),yesterday=localDate(-1);
   const {data:subs,error:listError}=await admin.from("commercial_subscriptions").select("id,business_id,advertising_request_id,plan_code,pending_plan_code,amount_ars,pending_amount_ars,initial_payment_ars,status,due_on,honorary_medal").in("status",["active","blocked"]);
