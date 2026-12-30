@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'business_directory_screen.dart';
@@ -998,6 +999,46 @@ class _AdminScreenState extends State<AdminScreen> {
     }
   }
 
+  Future<void> _createCommercialPaymentLink(Map<String, dynamic> item) async {
+    setState(() => _working = true);
+    try {
+      final response = await _db.functions.invoke('create-commercial-payment',
+          body: {'subscription_id': item['id'].toString()});
+      final data = response.data;
+      final link = data is Map ? data['init_point']?.toString() : null;
+      if (link == null || link.isEmpty) throw Exception('Mercado Pago no devolvió un enlace de pago.');
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Enlace de pago del auspiciante'),
+          content: SelectableText(link),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: link));
+                if (ctx.mounted) Navigator.pop(ctx);
+                _message('Enlace copiado. Enviáselo al auspiciante.');
+              },
+              child: const Text('Copiar enlace'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Abrir Mercado Pago'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      _message('No se pudo generar el enlace de pago: $e');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   Future<void> _recordCommercialPayment(Map<String, dynamic> item) async {
     final amount = TextEditingController(text: (item['pending_amount_ars'] ?? item['amount_ars'] ?? 0).toString());
     final value = await showDialog<int>(
@@ -1531,6 +1572,12 @@ class _AdminScreenState extends State<AdminScreen> {
                                   onPressed: _working ? null : () => _recordCommercialPayment(item),
                                   icon: const Icon(Icons.payments_outlined),
                                   label: const Text('Registrar pago'),
+                                ),
+                              if (item['advertising_request_id'] != null && item['honorary_medal'] != true)
+                                TextButton.icon(
+                                  onPressed: _working ? null : () => _createCommercialPaymentLink(item),
+                                  icon: const Icon(Icons.link),
+                                  label: const Text('Generar enlace de pago'),
                                 ),
                               if (item['advertising_request_id'] != null)
                                 TextButton.icon(
