@@ -270,7 +270,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
       }) as List<dynamic>;
       final totals = <String, int>{for (final row in rows) row['event_type'].toString(): (row['total'] as num).toInt()};
       if (!mounted) return;
-      await showDialog<void>(
+      final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Estadísticas · ${business['name']}'),
@@ -445,9 +445,8 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
             ),
           ],
         ),
-      ).then((result) async {
-        if (result == 'new' && mounted) await _addBusinessBranch(business);
-      });
+      );
+      if (action == 'new' && mounted) await _addBusinessBranch(business);
     } catch (e) {
       _message('No se pudieron cargar las sucursales: $e');
     }
