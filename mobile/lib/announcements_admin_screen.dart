@@ -77,19 +77,28 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
     return start.add(Duration(days: amount * days));
   }
 
-  Future<void> _edit([Map<String, dynamic>? ad]) async {
+  Future<void> _edit([Map<String, dynamic>? ad, Map<String, dynamic>? request]) async {
     final title = TextEditingController(text: ad?['title']?.toString() ?? '');
     final body = TextEditingController(text: ad?['body']?.toString() ?? '');
-    final advertiser = TextEditingController(text: ad?['advertiser_name']?.toString() ?? '');
+    final advertiser = TextEditingController(text: ad?['advertiser_name']?.toString() ?? request?['advertiser_name']?.toString() ?? '');
     final city = TextEditingController(text: ad?['city']?.toString() ?? '');
     final province = TextEditingController(text: ad?['province']?.toString() ?? '');
     final whatsapp = TextEditingController(text: ad?['whatsapp']?.toString() ?? '');
     final link = TextEditingController(text: ad?['link_url']?.toString() ?? '');
     final duration = TextEditingController(text: (ad?['duration_value'] ?? 7).toString());
-    String type = ad?['advertiser_type']?.toString() ?? 'local';
+    String type = ad?['advertiser_type']?.toString() ?? request?['package_type']?.toString() == 'national' ? 'national' : 'local';
     String unit = ad?['duration_unit']?.toString() ?? 'days';
-    String status = ad?['status']?.toString() ?? 'draft';
-    String? image = ad?['image_url']?.toString();
+    String status = ad?['status']?.toString() ?? 'blocked';
+    if (request != null) {
+      try {
+        final subscription = await db.from('commercial_subscriptions')
+            .select('status').eq('advertising_request_id', request['id']).maybeSingle();
+        if (subscription?['status'] == 'active' || subscription?['status'] == 'honorary') {
+          status = 'active';
+        }
+      } catch (_) {}
+    }
+    String? image = ad?['image_url']?.toString() ?? (request == null ? null : db.storage.from('app-announcements').getPublicUrl(request['flyer_path'].toString()));
     String mediaType = ad?['media_type']?.toString() ?? 'image';
     int displaySeconds = (ad?['display_seconds'] as num?)?.toInt() ?? 10;
     bool uploading = false;
@@ -180,6 +189,7 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
       data['starts_at'] = now.toIso8601String();
       data['expires_at'] = _expires(now, data['duration_value'] as int, data['duration_unit'] as String).toIso8601String();
       data['active'] = data['status'] == 'active';
+      if (request != null) data['advertising_request_id'] = request['id'];
       if (ad == null) { await db.from('app_announcements').insert(data); }
       else { await db.from('app_announcements').update(data).eq('id', ad['id']); }
       message('Anuncio guardado.');
@@ -208,8 +218,15 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
   Future<void> _requestStatus(Map<String, dynamic> request, String status) async {
     setState(() => busy = true);
     try {
-      await db.from('advertising_requests').update({'status': status}).eq('id', request['id']);
-      message(status == 'approved' ? 'Solicitud aprobada. Ahora podés programar la campaña.' : 'Solicitud rechazada.');
+      if (status == 'approved') {
+        await db.rpc('admin_approve_advertising_request', params: {
+          'p_request_id': request['id'],
+        });
+        message('Solicitud aprobada. El plan quedó pendiente de pago; la campaña se activará al acreditarse el pago.');
+      } else {
+        await db.from('advertising_requests').update({'status': status}).eq('id', request['id']);
+        message('Solicitud rechazada.');
+      }
       await _load();
     } catch (e) {
       message('No se pudo actualizar la solicitud: $e');
@@ -273,6 +290,12 @@ class _AnnouncementsAdminScreenState extends State<AnnouncementsAdminScreen> {
               TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'approved'), icon: const Icon(Icons.check_circle_outline), label: const Text('Aprobar solicitud')),
               TextButton.icon(onPressed: busy ? null : () => _requestStatus(request, 'rejected'), icon: const Icon(Icons.cancel_outlined), label: const Text('Rechazar')),
             ]),
+            if (requestStatus == 'approved')
+              TextButton.icon(
+                onPressed: busy ? null : () => _edit(null, request),
+                icon: const Icon(Icons.add_circle_outline),
+                label: const Text('Crear campaña vinculada'),
+              ),
           ])));
         }),
         const SizedBox(height: 14),
