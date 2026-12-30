@@ -1586,9 +1586,9 @@ class _AdminScreenState extends State<AdminScreen> {
                             Text(item['businesses']?['name']?.toString() ??
                                 item['advertising_requests']?['advertiser_name']?.toString() ??
                                 'Suscripción comercial'),
-                            Text('Plan: ${item['plan_code'] ?? '—'} · Importe mensual: $ ${item['amount_ars'] ?? 0}'),
+                            Text('Plan: ${item['plan_code'] ?? '—'} · Importe mensual: \$ ${item['amount_ars'] ?? 0}'),
                             if (item['pending_plan_code'] != null)
-                              Text('Cambio solicitado: ${item['pending_plan_code']} · $ ${item['pending_amount_ars'] ?? 0}'),
+                              Text('Cambio solicitado: ${item['pending_plan_code']} · \$ ${item['pending_amount_ars'] ?? 0}'),
                             Text('Vencimiento: ${item['due_on'] ?? 'Pendiente de pago'}'),
                             if (item['honorary_medal'] == true)
                               const Text('🏅 Medalla Honorífica PET CONECTA'),
