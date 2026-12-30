@@ -32,7 +32,7 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <section class="plans-section" id="planes"><div class="wrap"><div class="section-head"><div class="kicker">Elegí cómo participar</div><h2>Planes y tipos de adherentes</h2><p>Opciones pensadas para negocios del sector y marcas que quieren llegar a personas que aman a sus mascotas.</p></div>
 <div class="tabs" role="tablist" aria-label="Tipo de adherente"><button class="tab active" data-category="veterinaria">Veterinarias</button><button class="tab" data-category="pet_shop">PET SHOP</button><button class="tab" data-category="anunciante_local">Anunciante local</button><button class="tab" data-category="anunciante_nacional">Anunciante nacional</button></div>
 <div class="plan-grid" id="planGrid" aria-live="polite"></div>
-<p class="hint">Valores publicados para veterinarias y PET SHOP: inscripción única de $ 10.000 y plan mensual según la categoría elegida. La activación se realiza después de revisar la solicitud, confirmar el importe y verificar el pago. Los beneficios se habilitan según el plan aprobado.</p></div></section>
+<p class="hint">Veterinarias y PET SHOP: inscripción única de $ 10.000. Planes mensuales: Presencia GRATIS, Destacado $ 9.900, Premium $ 19.900 y Multisucursal $ 34.900. Publicidad: Local $ 49.000, Regional $ 99.000 y Nacional $ 199.000 por mes. La contratación y activación se coordinan con PET CONECTA.</p></div></section>
 <section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Primero confirmamos, después pagás</h2><p>No necesitás transferir ni adjuntar comprobantes al enviar la solicitud.</p></div><div class="transfer"><div><h3>¿Qué pasa después de enviar la solicitud?</h3><p>El equipo de PET CONECTA revisará tus datos y te contactará al correo que informaste. Si la solicitud es aprobada, recibirás la confirmación del plan y del importe final, junto con el alias de Mercado Pago, el CBU y las instrucciones para realizar la transferencia y enviar el comprobante.</p></div><div class="transfer-note"><strong>Importante</strong><br>Alias y CBU se informan individualmente después de aprobar la solicitud y confirmar el importe. No realices transferencias anticipadas.</div></div></div></section>
 <section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>Completá tus datos para iniciar la solicitud. No se solicita ningún comprobante en esta etapa.</p></div><div class="form-wrap">
 <div class="selected-summary" id="selectedSummary">Seleccioná primero tu tipo de adherente y el plan.</div>
@@ -64,22 +64,26 @@ const SUPABASE_KEY = "sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const plans = {
   veterinaria: [
-    {code:"vet_basico",name:"Básico",scope:"Presencia local",price:"$ 10.000 / mes",period:"Plan mensual",desc:"Para veterinarias que quieren una presencia comercial inicial en PET CONECTA.",items:["Ficha profesional en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Información de servicios y horarios"]},
-    {code:"vet_destacado",name:"Destacado",scope:"Mayor visibilidad local",price:"$ 15.000 / mes",period:"Plan mensual",desc:"Para reforzar la presencia de tu veterinaria en su localidad.",items:["Todos los beneficios del plan Básico","Mayor destaque en la zona","Espacios promocionales locales","Difusión de servicios y novedades"]},
-    {code:"vet_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 20.000 / mes",period:"Plan mensual",desc:"Para veterinarias que buscan ampliar su exposición y comunicación.",items:["Todos los beneficios del plan Destacado","Mayor prioridad de exposición","Promoción ampliada de servicios","Mayor presencia de marca"]},
-    {code:"vet_preferencial",name:"Preferencial",scope:"Máxima presencia",price:"$ 25.000 / mes",period:"Plan mensual",desc:"Para veterinarias que desean el nivel más alto de presencia comercial.",items:["Todos los beneficios del plan Premium","Prioridad de presencia comercial","Espacios promocionales preferenciales","Difusión destacada de novedades"]}
+    {code:"vet_presencia",name:"Presencia",scope:"Ficha básica",price:"GRATIS",period:"Plan mensual",desc:"Para estar presente en el directorio de PET CONECTA.",items:["Ficha del negocio en el directorio","Categoría, localidad y provincia","Dirección, teléfono y WhatsApp","Horarios y descripción"]},
+    {code:"vet_destacado",name:"Destacado",scope:"Mayor visibilidad",price:"$ 9.900",period:"Por mes",desc:"Para mejorar la exposición de tu veterinaria.",items:["Todo lo incluido en Presencia","Posición destacada en su localidad y categoría","Etiqueta visual destacada","Hasta 5 promociones activas","Estadísticas básicas de visitas y clics, si están registradas"]},
+    {code:"vet_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 19.900",period:"Por mes",desc:"Para veterinarias que buscan una exposición superior.",items:["Todo lo incluido en Destacado","Mayor prioridad de exposición","Hasta 10 promociones","Galería ampliada","Botón de consulta destacado","Reporte mensual de rendimiento"]},
+    {code:"vet_multisucursal",name:"Multisucursal",scope:"Hasta 3 sucursales",price:"$ 34.900",period:"Por mes",desc:"Para marcas con presencia en varias localidades.",items:["Gestión centralizada de hasta 3 sucursales","Presencia destacada de cada sucursal","Sucursales adicionales con presupuesto"] }
   ],
   pet_shop: [
-    {code:"petshop_basico",name:"Básico",scope:"Presencia local",price:"$ 10.000 / mes",period:"Plan mensual",desc:"Para PET SHOP que quieren una presencia comercial inicial en PET CONECTA.",items:["Ficha comercial en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Presentación de productos y servicios"]},
-    {code:"petshop_destacado",name:"Destacado",scope:"Mayor visibilidad local",price:"$ 15.000 / mes",period:"Plan mensual",desc:"Para impulsar las visitas y consultas de clientes cercanos.",items:["Todos los beneficios del plan Básico","Mayor destaque en la zona","Espacios promocionales locales","Difusión de ofertas y novedades"]},
-    {code:"petshop_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 20.000 / mes",period:"Plan mensual",desc:"Para tiendas que buscan ampliar su exposición y comunicación.",items:["Todos los beneficios del plan Destacado","Mayor prioridad de exposición","Promoción ampliada de productos","Mayor presencia de marca y catálogo"]},
-    {code:"petshop_preferencial",name:"Preferencial",scope:"Máxima presencia",price:"$ 25.000 / mes",period:"Plan mensual",desc:"Para PET SHOP que desean el nivel más alto de presencia comercial.",items:["Todos los beneficios del plan Premium","Prioridad de presencia comercial","Espacios promocionales preferenciales","Difusión destacada de ofertas y novedades"]}
+    {code:"petshop_presencia",name:"Presencia",scope:"Ficha básica",price:"GRATIS",period:"Plan mensual",desc:"Para estar presente en el directorio de PET CONECTA.",items:["Ficha del negocio en el directorio","Categoría, localidad y provincia","Dirección, teléfono y WhatsApp","Horarios y descripción"]},
+    {code:"petshop_destacado",name:"Destacado",scope:"Mayor visibilidad",price:"$ 9.900",period:"Por mes",desc:"Para mejorar la exposición de tu PET SHOP.",items:["Todo lo incluido en Presencia","Posición destacada en su localidad y categoría","Etiqueta visual destacada","Hasta 5 promociones activas","Estadísticas básicas de visitas y clics, si están registradas"]},
+    {code:"petshop_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 19.900",period:"Por mes",desc:"Para tiendas que buscan una exposición superior.",items:["Todo lo incluido en Destacado","Mayor prioridad de exposición","Hasta 10 promociones","Galería ampliada","Botón de consulta destacado","Reporte mensual de rendimiento"]},
+    {code:"petshop_multisucursal",name:"Multisucursal",scope:"Hasta 3 sucursales",price:"$ 34.900",period:"Por mes",desc:"Para marcas con presencia en varias localidades.",items:["Gestión centralizada de hasta 3 sucursales","Presencia destacada de cada sucursal","Sucursales adicionales con presupuesto"]}
   ],
   anunciante_local: [
-    {code:"ad_local_presencia",name:"Anunciante local",scope:"Ciudad / localidad",price:"Consultar valor",period:"Según campaña",desc:"Para comercios y emprendimientos que quieren llegar a personas de su zona.",items:["Difusión segmentada por localidad","Presencia en espacios publicitarios","Enlace a WhatsApp o sitio web","Reporte de visualizaciones e interacciones"]}
+    {code:"ad_local",name:"Local",scope:"Una localidad o zona",price:"$ 49.000",period:"Por mes",desc:"Para marcas que buscan presencia en una localidad o zona acordada.",items:["Logo en la sección de aliados","Mención en una campaña mensual","Presencia en una localidad o zona acordada"]},
+    {code:"ad_regional",name:"Regional",scope:"Provincia o región",price:"$ 99.000",period:"Por mes",desc:"Para marcas que buscan mayor presencia regional.",items:["Mayor presencia en una provincia o región","Dos menciones o campañas al mes","Espacio promocional acordado"]},
+    {code:"ad_nacional",name:"Nacional",scope:"Toda Argentina",price:"$ 199.000",period:"Por mes",desc:"Para empresas y marcas con alcance en todo el país.",items:["Presencia de marca a nivel país","Hasta cuatro menciones o campañas mensuales","Asociación a una sección o iniciativa, sujeto a disponibilidad"]}
   ],
   anunciante_nacional: [
-    {code:"ad_nacional_campana",name:"Anunciante nacional",scope:"Toda Argentina",price:"Consultar valor",period:"Según campaña",desc:"Para empresas y marcas con alcance en distintas provincias.",items:["Difusión de alcance nacional","Campañas para distintas regiones","Enlace a sitio web o canal comercial","Reporte de visualizaciones e interacciones"]}
+    {code:"ad_local",name:"Local",scope:"Una localidad o zona",price:"$ 49.000",period:"Por mes",desc:"Para marcas que buscan presencia en una localidad o zona acordada.",items:["Logo en la sección de aliados","Mención en una campaña mensual","Presencia en una localidad o zona acordada"]},
+    {code:"ad_regional",name:"Regional",scope:"Provincia o región",price:"$ 99.000",period:"Por mes",desc:"Para marcas que buscan mayor presencia regional.",items:["Mayor presencia en una provincia o región","Dos menciones o campañas al mes","Espacio promocional acordado"]},
+    {code:"ad_nacional",name:"Nacional",scope:"Toda Argentina",price:"$ 199.000",period:"Por mes",desc:"Para empresas y marcas con alcance en todo el país.",items:["Presencia de marca a nivel país","Hasta cuatro menciones o campañas mensuales","Asociación a una sección o iniciativa, sujeto a disponibilidad"]}
   ]
 };
 let selectedCategory = "veterinaria";
@@ -93,13 +97,6 @@ function renderPlans(){
   document.getElementById("transferSection").hidden = isAdvertiser;
   if (isAdvertiser) {
     selectedPlan = null;
-    const card = document.createElement("article");
-    card.className = "plan";
-    card.style.gridColumn = "1 / -1";
-    card.innerHTML = '<span class="scope">Anunciantes · '+(selectedCategory === "anunciante_local" ? "Alcance local" : "Alcance nacional")+'</span><h3>Coordiná tu publicidad con PET CONECTA</h3><p>El alta de anunciantes y la creación de campañas las realiza exclusivamente el administrador de PET CONECTA.</p><ul><li>No tenés que ingresar importes ni cargar comprobantes.</li><li>El administrador te informa las opciones, el alcance y las condiciones.</li><li>Una vez acordada la propuesta, el administrador registra y activa tu anuncio.</li></ul><a class="btn green" href="mailto:petconecta7@gmail.com?subject=Consulta%20para%20anunciar%20en%20PET%20CONECTA">Contactar al administrador</a>';
-    grid.appendChild(card);
-    summary.textContent = "Para anunciarte, comunicate directamente con el administrador. El alta no se realiza desde esta página.";
-    return;
   }
   plans[selectedCategory].forEach(plan=>{
     const card=document.createElement("article");
@@ -113,9 +110,15 @@ function renderPlans(){
     plan.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.appendChild(li)});
     card.querySelector("button").addEventListener("click",()=>{
       selectedPlan=plan;
+      if(isAdvertiser){
+        const subject=encodeURIComponent("Solicitud de publicidad "+plan.name+" - PET CONECTA");
+        const body=encodeURIComponent("Hola, quiero consultar por el paquete "+plan.name+" de publicidad en PET CONECTA. Precio publicado: "+plan.price+" por mes. Alcance: "+plan.scope+".");
+        window.location.href="mailto:petconecta7@gmail.com?subject="+subject+"&body="+body;
+        return;
+      }
       document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.category===selectedCategory));
       renderPlans();
-      summary.textContent="Seleccionaste: "+plan.name+" · "+plan.scope+". Inscripción única: $ 10.000 + plan mensual: $ 10.000 a $ 25.000 según el nivel elegido.";
+      summary.textContent="Seleccionaste: "+plan.name+" · "+plan.price+" "+plan.period+". Inscripción única: $ 10.000.";
       document.getElementById("solicitud").scrollIntoView({behavior:"smooth"});
     });
     grid.appendChild(card);
@@ -124,7 +127,7 @@ function renderPlans(){
 document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>{
   selectedCategory=tab.dataset.category;selectedPlan=null;renderPlans();
   if (selectedCategory === "veterinaria" || selectedCategory === "pet_shop") {
-    summary.textContent="Seleccioná el plan mensual. La inscripción inicial es de $ 10.000 por única vez.";
+    summary.textContent="Seleccioná el plan. La inscripción inicial es de $ 10.000 por única vez; los planes mensuales varían según la opción elegida.";
   }
 }));
 renderPlans();
