@@ -81,7 +81,7 @@ async function openSection(section){
 }
 function titleFor(x){if(currentSection==="association_applications")return x.business_name||"Solicitud";if(currentSection==="commercial_subscriptions")return x.businesses?.name||x.advertising_requests?.advertiser_name||"Suscripción";if(currentSection==="content_reports")return "Denuncia: "+(x.content_type||"contenido");return x.advertiser_name||x.name||x.title||x.pet_name||x.email||x.body||"Registro"}
 function detailFor(x){
- const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","receipt_path","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
+ const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","receipt_path","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","initial_payment_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
  let html=(fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
  if(currentSection==="advertising_requests") html+='<div class="notice"><b>Comprobante de pago:</b> esta solicitud no admite adjuntar comprobantes. En esta etapa solo se revisa el material; el pago se controla en “Planes y pagos” cuando exista una suscripción.</div>';
  if(currentSection==="association_applications") html+=x.receipt_path?'<div class="notice"><b>Comprobante:</b> archivo adjunto disponible para revisión.</div>':'<div class="notice"><b>Comprobante:</b> esta solicitud no tiene ningún archivo de comprobante adjunto. No registres ni des por acreditado el pago sin verificarlo por otro medio.</div>';
@@ -95,7 +95,7 @@ function buttonsFor(x){
  if(currentSection==="association_applications"&&s==="pending_review"){if(x.receipt_path)h+=btn("Ver comprobante","receipt");h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");}
  if(currentSection==="businesses"&&s==="pending")h+=btn("Aprobar","approveBusiness","primary")+btn("Rechazar","rejectBusiness","danger");
  if(currentSection==="commercial_subscriptions"){
-  if(s!=="honorary"&&Number(x.pending_amount_ars??x.amount_ars??0)>0)h+=btn("Registrar pago","recordPayment","primary");
+  if(s!=="honorary"&&Number(x.pending_amount_ars??x.initial_payment_ars??x.amount_ars??0)>0)h+=btn("Registrar pago","recordPayment","primary");
   if(x.advertising_request_id&&(s==="active"||s==="honorary"))h+=btn("Publicar / reintentar","publish");
   if(x.advertising_request_id)h+=btn(x.honorary_medal?"Retirar medalla":"Otorgar medalla","medal");
  }
@@ -201,7 +201,7 @@ async function openFiles(x){
  showModal(html);
 }
 async function recordPayment(x){
- const val=prompt("Importe acreditado en pesos (ARS):",String(x.pending_amount_ars??x.amount_ars??0));if(val===null)return;
+ const val=prompt("Importe acreditado en pesos (ARS):",String(x.pending_amount_ars??x.initial_payment_ars??x.amount_ars??0));if(val===null)return;
  const amount=Number(val);if(!Number.isInteger(amount)||amount<=0)throw new Error("Ingresá un importe válido.");
  const {error}=await db.rpc("admin_record_commercial_payment",{p_subscription_id:x.id,p_amount_ars:amount,p_provider:"manual",p_provider_payment_id:null,p_metadata:{source:"web_admin_panel"}});
  if(error)throw error;
