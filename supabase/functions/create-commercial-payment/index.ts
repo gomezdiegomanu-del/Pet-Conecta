@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
     if (typeof subscription_id !== "string") return Response.json({ error: "Falta subscription_id." }, { status: 400, headers: cors });
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: sub, error: subError } = await admin.from("commercial_subscriptions")
-      .select("id,business_id,advertising_request_id,plan_code,pending_plan_code,amount_ars,pending_amount_ars,honorary_medal,status")
+      .select("id,business_id,advertising_request_id,plan_code,pending_plan_code,amount_ars,initial_payment_ars,pending_amount_ars,honorary_medal,status")
       .eq("id", subscription_id).maybeSingle();
     if (subError || !sub) return Response.json({ error: "No se encontró el plan." }, { status: 404, headers: cors });
     const { data: isAdmin } = await userClient.rpc("is_admin");
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     } else return Response.json({ error: "El plan no tiene titular asociado." }, { status: 400, headers: cors });
     if (sub.honorary_medal) return Response.json({ error: "Este auspiciante tiene una Medalla Honorífica y no necesita pagar." }, { status: 409, headers: cors });
     if (sub.status === "cancelled") return Response.json({ error: "Este plan está cancelado." }, { status: 409, headers: cors });
-    const amount = Number(sub.pending_amount_ars ?? sub.amount_ars);
+    const amount = Number(sub.pending_amount_ars ?? sub.initial_payment_ars ?? sub.amount_ars);
     if (!Number.isFinite(amount) || amount <= 0) return Response.json({ error: "El plan seleccionado no requiere pago." }, { status: 400, headers: cors });
     const preference = {
       items: [{ title: `PET CONECTA - ${sub.pending_plan_code ?? sub.plan_code}`, quantity: 1, currency_id: "ARS", unit_price: amount }],
