@@ -1121,7 +1121,7 @@ class _AdminScreenState extends State<AdminScreen> {
     setState(() => _working = true);
     try {
       await _db.from('businesses').update({'status': status}).eq('id', id);
-      if (status == 'approved') {
+      if (status == 'approved' && item['parent_business_id'] == null) {
         final existing = await _db.from('commercial_subscriptions')
             .select('id').eq('business_id', id).maybeSingle();
         if (existing == null) {
