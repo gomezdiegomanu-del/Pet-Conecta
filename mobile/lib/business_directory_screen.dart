@@ -1119,6 +1119,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                     final location = [b['locality'], b['city'], b['province']]
                         .where((v) => v != null && v.toString().isNotEmpty)
                         .join(', ');
+                    final businessPromotions = _promotionsByBusiness[b['id'].toString()] ?? [];
                     return Card(
                         color: Colors.white,
                         margin: const EdgeInsets.only(bottom: 12),
@@ -1183,7 +1184,6 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                                         padding: const EdgeInsets.only(top: 5),
                                         child: Text(
                                             'Horarios: ${b['opening_hours']}')),
-                                  final businessPromotions = _promotionsByBusiness[b['id'].toString()] ?? [];
                                   if (businessPromotions.isNotEmpty)
                                     Container(
                                       width: double.infinity,
