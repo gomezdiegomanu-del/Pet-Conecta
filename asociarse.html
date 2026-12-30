@@ -32,7 +32,7 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <section class="plans-section" id="planes"><div class="wrap"><div class="section-head"><div class="kicker">Elegí cómo participar</div><h2>Planes y tipos de adherentes</h2><p>Opciones pensadas para negocios del sector y marcas que quieren llegar a personas que aman a sus mascotas.</p></div>
 <div class="tabs" role="tablist" aria-label="Tipo de adherente"><button class="tab active" data-category="veterinaria">Veterinarias</button><button class="tab" data-category="pet_shop">PET SHOP</button><button class="tab" data-category="anunciante_local">Anunciante local</button><button class="tab" data-category="anunciante_nacional">Anunciante nacional</button></div>
 <div class="plan-grid" id="planGrid" aria-live="polite"></div>
-<p class="hint">Los importes y condiciones comerciales definitivos se confirman antes del pago. Los planes y beneficios que se muestran son una propuesta de adhesión y no activan servicios automáticamente.</p></div></section>
+<p class="hint">Valores publicados para veterinarias y PET SHOP: inscripción única de $ 10.000 y plan mensual según la categoría elegida. La activación se realiza después de revisar la solicitud, confirmar el importe y verificar el pago. Los beneficios se habilitan según el plan aprobado.</p></div></section>
 <section id="transferSection"><div class="wrap"><div class="section-head"><div class="kicker">Pago por transferencia</div><h2>Primero confirmamos, después pagás</h2><p>No necesitás transferir ni adjuntar comprobantes al enviar la solicitud.</p></div><div class="transfer"><div><h3>¿Qué pasa después de enviar la solicitud?</h3><p>El equipo de PET CONECTA revisará tus datos y te contactará al correo que informaste. Si la solicitud es aprobada, recibirás la confirmación del plan y del importe final, junto con el alias de Mercado Pago, el CBU y las instrucciones para realizar la transferencia y enviar el comprobante.</p></div><div class="transfer-note"><strong>Importante</strong><br>Alias y CBU se informan individualmente después de aprobar la solicitud y confirmar el importe. No realices transferencias anticipadas.</div></div></div></section>
 <section id="solicitud"><div class="wrap"><div class="section-head"><div class="kicker">Solicitud de adhesión</div><h2>Completá tus datos</h2><p>Completá tus datos para iniciar la solicitud. No se solicita ningún comprobante en esta etapa.</p></div><div class="form-wrap">
 <div class="selected-summary" id="selectedSummary">Seleccioná primero tu tipo de adherente y el plan.</div>
@@ -64,14 +64,16 @@ const SUPABASE_KEY = "sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const plans = {
   veterinaria: [
-    {code:"vet_alta_local",name:"Adherente inicial",scope:"Presencia local",price:"Importe a confirmar",period:"Alta de adhesión",desc:"Para veterinarias que quieren formar parte del directorio PET CONECTA.",items:["Ficha profesional en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Acceso a consultas de potenciales clientes"]},
-    {code:"vet_destacado_local",name:"Destacado local",scope:"Tu ciudad y zona",price:"Consultar valor",period:"Adicional mensual",desc:"Para reforzar la presencia de tu veterinaria en tu comunidad.",items:["Beneficios del adherente inicial","Mayor destaque en la zona","Espacios promocionales locales","Difusión de servicios y novedades"]},
-    {code:"vet_proyeccion_nacional",name:"Proyección nacional",scope:"Alcance Argentina",price:"Consultar valor",period:"Adicional mensual",desc:"Para veterinarias que buscan ampliar su alcance más allá de su localidad.",items:["Beneficios del adherente inicial","Difusión con alcance nacional","Campañas promocionales ampliadas","Mayor exposición de marca y servicios"]}
+    {code:"vet_basico",name:"Básico",scope:"Presencia local",price:"$ 10.000 / mes",period:"Plan mensual",desc:"Para veterinarias que quieren una presencia comercial inicial en PET CONECTA.",items:["Ficha profesional en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Información de servicios y horarios"]},
+    {code:"vet_destacado",name:"Destacado",scope:"Mayor visibilidad local",price:"$ 15.000 / mes",period:"Plan mensual",desc:"Para reforzar la presencia de tu veterinaria en su localidad.",items:["Todos los beneficios del plan Básico","Mayor destaque en la zona","Espacios promocionales locales","Difusión de servicios y novedades"]},
+    {code:"vet_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 20.000 / mes",period:"Plan mensual",desc:"Para veterinarias que buscan ampliar su exposición y comunicación.",items:["Todos los beneficios del plan Destacado","Mayor prioridad de exposición","Promoción ampliada de servicios","Mayor presencia de marca"]},
+    {code:"vet_preferencial",name:"Preferencial",scope:"Máxima presencia",price:"$ 25.000 / mes",period:"Plan mensual",desc:"Para veterinarias que desean el nivel más alto de presencia comercial.",items:["Todos los beneficios del plan Premium","Prioridad de presencia comercial","Espacios promocionales preferenciales","Difusión destacada de novedades"]}
   ],
   pet_shop: [
-    {code:"petshop_alta_local",name:"Adherente inicial",scope:"Presencia local",price:"Consultar valor",period:"Alta de adhesión",desc:"Para tiendas de productos y accesorios para mascotas.",items:["Ficha comercial en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Presentación de productos y servicios"]},
-    {code:"petshop_destacado_local",name:"Destacado local",scope:"Tu ciudad y zona",price:"Consultar valor",period:"Adicional mensual",desc:"Para impulsar las visitas y consultas de clientes cercanos.",items:["Beneficios del adherente inicial","Mayor destaque en la zona","Espacios promocionales locales","Difusión de ofertas y novedades"]},
-    {code:"petshop_proyeccion_nacional",name:"Proyección nacional",scope:"Alcance Argentina",price:"Consultar valor",period:"Adicional mensual",desc:"Para marcas y tiendas que quieren llegar a más provincias.",items:["Beneficios del adherente inicial","Difusión con alcance nacional","Campañas promocionales ampliadas","Mayor exposición de marca y catálogo"]}
+    {code:"petshop_basico",name:"Básico",scope:"Presencia local",price:"$ 10.000 / mes",period:"Plan mensual",desc:"Para PET SHOP que quieren una presencia comercial inicial en PET CONECTA.",items:["Ficha comercial en el directorio","Datos de contacto y ubicación","Visibilidad para usuarios de la zona","Presentación de productos y servicios"]},
+    {code:"petshop_destacado",name:"Destacado",scope:"Mayor visibilidad local",price:"$ 15.000 / mes",period:"Plan mensual",desc:"Para impulsar las visitas y consultas de clientes cercanos.",items:["Todos los beneficios del plan Básico","Mayor destaque en la zona","Espacios promocionales locales","Difusión de ofertas y novedades"]},
+    {code:"petshop_premium",name:"Premium",scope:"Visibilidad ampliada",price:"$ 20.000 / mes",period:"Plan mensual",desc:"Para tiendas que buscan ampliar su exposición y comunicación.",items:["Todos los beneficios del plan Destacado","Mayor prioridad de exposición","Promoción ampliada de productos","Mayor presencia de marca y catálogo"]},
+    {code:"petshop_preferencial",name:"Preferencial",scope:"Máxima presencia",price:"$ 25.000 / mes",period:"Plan mensual",desc:"Para PET SHOP que desean el nivel más alto de presencia comercial.",items:["Todos los beneficios del plan Premium","Prioridad de presencia comercial","Espacios promocionales preferenciales","Difusión destacada de ofertas y novedades"]}
   ],
   anunciante_local: [
     {code:"ad_local_presencia",name:"Anunciante local",scope:"Ciudad / localidad",price:"Consultar valor",period:"Según campaña",desc:"Para comercios y emprendimientos que quieren llegar a personas de su zona.",items:["Difusión segmentada por localidad","Presencia en espacios publicitarios","Enlace a WhatsApp o sitio web","Reporte de visualizaciones e interacciones"]}
@@ -113,7 +115,7 @@ function renderPlans(){
       selectedPlan=plan;
       document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.category===selectedCategory));
       renderPlans();
-      summary.textContent="Seleccionaste: "+plan.name+" · "+plan.scope+". Importe: a confirmar.";
+      summary.textContent="Seleccionaste: "+plan.name+" · "+plan.scope+". Inscripción única: $ 10.000 + plan mensual: $ 10.000 a $ 25.000 según el nivel elegido.";
       document.getElementById("solicitud").scrollIntoView({behavior:"smooth"});
     });
     grid.appendChild(card);
@@ -122,7 +124,7 @@ function renderPlans(){
 document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>{
   selectedCategory=tab.dataset.category;selectedPlan=null;renderPlans();
   if (selectedCategory === "veterinaria" || selectedCategory === "pet_shop") {
-    summary.textContent="Seleccioná el plan que querés contratar.";
+    summary.textContent="Seleccioná el plan mensual. La inscripción inicial es de $ 10.000 por única vez.";
   }
 }));
 renderPlans();
