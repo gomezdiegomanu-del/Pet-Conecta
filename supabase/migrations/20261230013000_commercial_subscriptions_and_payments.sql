@@ -79,15 +79,12 @@ revoke all on public.commercial_payments from anon, authenticated;
 grant select on public.commercial_subscriptions, public.commercial_payments to authenticated;
 
 create or replace function private.commercial_next_due_on(p_from timestamptz)
-returns date language plpgsql immutable set search_path = '' as $$
+returns date language plpgsql immutable set search_path = '' as $
 declare
-  v_day date := (p_from at time zone 'America/Argentina/Cordoba')::date;
-  v_due date;
+  v_next_month date := (date_trunc('month', p_from at time zone 'America/Argentina/Cordoba') + interval '1 month')::date;
 begin
-  v_due := make_date(extract(year from v_day)::int, extract(month from v_day)::int, 10);
-  if v_due <= v_day then v_due := (v_due + interval '1 month')::date; end if;
-  return v_due;
-end; $$;
+  return make_date(extract(year from v_next_month)::int,extract(month from v_next_month)::int,10);
+end; $;
 
 create or replace function private.admin_activate_business_plan(p_business_id uuid, p_plan_code text)
 returns uuid language plpgsql security definer set search_path = '' as $$
