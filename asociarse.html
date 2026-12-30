@@ -45,7 +45,11 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
       <div class="field"><label for="adProvince">Provincia</label><input id="adProvince" name="province" maxlength="100"></div>
       <div class="field"><label for="adType">Tipo de auspicio *</label><input id="adType" readonly></div>
       <div class="field"><label for="adAmount">Monto según tarifa publicada *</label><input id="adAmount" readonly></div>
-      <div class="field full"><label for="adFlyer">Flyer / propaganda (JPG, PNG o WEBP) *</label><input id="adFlyer" name="flyer" type="file" accept="image/jpeg,image/png,image/webp" required><small>Imagen de hasta 10 MB. La publicación se activa solamente después de revisar y aprobar la solicitud.</small></div>
+      <div class="field"><label for="adTitle">Título de la publicidad *</label><input id="adTitle" name="ad_title" required maxlength="120" placeholder="Nombre de la campaña o promoción"></div>
+      <div class="field"><label for="adWhatsapp">WhatsApp comercial</label><input id="adWhatsapp" name="whatsapp" maxlength="40" placeholder="Código de país y número"></div>
+      <div class="field full"><label for="adWebsite">Sitio web o enlace comercial</label><input id="adWebsite" name="website_url" type="url" maxlength="500" placeholder="https://"></div>
+      <div class="field full"><label for="adDescription">Texto de la publicidad *</label><textarea id="adDescription" name="ad_description" rows="4" maxlength="1500" required placeholder="Describí tu negocio, producto, servicio u oferta."></textarea></div>
+      <div class="field full"><label for="adFlyer">Flyer principal y archivos promocionales *</label><input id="adFlyer" name="flyer" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4" multiple required><small>Hasta 8 archivos. Se requiere al menos una imagen JPG, PNG o WEBP. También podés adjuntar PDF o video MP4. Máximo 50 MB por archivo. Todo queda privado hasta que PET CONECTA lo apruebe y confirme el pago.</small></div>
       <div class="field full"><label for="adNotes">Comentario (opcional)</label><textarea id="adNotes" name="notes" rows="3" maxlength="1000" placeholder="Podés indicar algún detalle sobre la campaña."></textarea></div>
     </div>
     <label class="check"><input type="checkbox" id="adConsent" required><span>Autorizo a PET CONECTA a utilizar estos datos y el flyer para evaluar esta solicitud de auspicio.</span></label>
@@ -169,35 +173,50 @@ renderPlans();
 document.getElementById("advertisingForm").addEventListener("submit",async(event)=>{
   event.preventDefault();
   const form=event.currentTarget, status=document.getElementById("adFormStatus"), button=document.getElementById("adSubmitButton");
-  const file=document.getElementById("adFlyer").files[0], request=document.getElementById("advertiserRequest");
+  const files=Array.from(document.getElementById("adFlyer").files||[]), request=document.getElementById("advertiserRequest");
   if(!request.dataset.packageType||!request.dataset.amount){status.textContent="Primero elegí un paquete de publicidad.";status.className="status-msg error";return;}
   if(!form.reportValidity())return;
-  if(!file){status.textContent="Adjuntá el flyer de tu publicidad.";status.className="status-msg error";return;}
-  if(file.size>10*1024*1024){status.textContent="El flyer supera el límite de 10 MB.";status.className="status-msg error";return;}
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){status.textContent="Usá un flyer JPG, PNG o WEBP.";status.className="status-msg error";return;}
-  button.disabled=true;button.textContent="Enviando...";status.textContent="Subiendo el flyer y registrando la solicitud...";status.className="status-msg";
-  const id=crypto.randomUUID(), ext=file.name.split(".").pop().toLowerCase(), path="advertiser-requests/"+id+"."+ext;
+  if(files.length===0){status.textContent="Adjuntá al menos una imagen promocional.";status.className="status-msg error";return;}
+  if(files.length>8){status.textContent="Podés adjuntar hasta 8 archivos.";status.className="status-msg error";return;}
+  const allowedTypes=["image/jpeg","image/png","image/webp","application/pdf","video/mp4"];
+  if(!files.some(file=>["image/jpeg","image/png","image/webp"].includes(file.type))){status.textContent="Adjuntá al menos una imagen JPG, PNG o WEBP como flyer principal.";status.className="status-msg error";return;}
+  if(files.some(file=>!allowedTypes.includes(file.type))){status.textContent="Hay un archivo con formato no permitido. Usá JPG, PNG, WEBP, PDF o MP4.";status.className="status-msg error";return;}
+  if(files.some(file=>file.size>50*1024*1024)){status.textContent="Cada archivo debe pesar como máximo 50 MB.";status.className="status-msg error";return;}
+  button.disabled=true;button.textContent="Enviando...";status.textContent="Subiendo los archivos en forma privada y registrando la solicitud...";status.className="status-msg";
+  const extByType={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"};
+  const uploaded=[];
   try{
-    const upload=await supabaseClient.storage.from("advertiser-submissions").upload(path,file,{contentType:file.type,upsert:false});
-    if(upload.error)throw upload.error;
+    for(const file of files){
+      const path="advertiser-requests/"+crypto.randomUUID()+"."+extByType[file.type];
+      const upload=await supabaseClient.storage.from("advertiser-submissions").upload(path,file,{contentType:file.type,upsert:false});
+      if(upload.error)throw upload.error;
+      uploaded.push({path,name:file.name,mime_type:file.type,size:file.size});
+    }
+    const primary=uploaded.find(file=>["image/jpeg","image/png","image/webp"].includes(file.mime_type));
     const result=await supabaseClient.from("advertising_requests").insert({
       advertiser_name:form.elements["advertiser_name"].value.trim(),
       contact_name:form.elements["contact_name"].value.trim(),
       contact_email:form.elements["contact_email"].value.trim(),
       phone:form.elements["phone"].value.trim(),
-      package_type:request.dataset.packageType,amount_ars:Number(request.dataset.amount),flyer_path:path,
+      package_type:request.dataset.packageType,amount_ars:Number(request.dataset.amount),flyer_path:primary.path,
+      promo_files:uploaded,
+      ad_title:form.elements["ad_title"].value.trim(),
+      ad_description:form.elements["ad_description"].value.trim(),
+      website_url:form.elements["website_url"].value.trim()||null,
+      whatsapp:form.elements["whatsapp"].value.trim()||null,
       locality:form.elements["locality"].value.trim()||null,province:form.elements["province"].value.trim()||null,
       notes:form.elements["notes"].value.trim()||null,status:"pending_review"
     });
     if(result.error)throw result.error;
-    form.reset();status.textContent="¡Solicitud recibida! Revisaremos el flyer y nos comunicaremos para coordinar la aprobación, el pago y las fechas de publicación.";
+    form.reset();status.textContent="¡Solicitud recibida! Tus archivos quedaron privados y pendientes de revisión. Nos comunicaremos para coordinar la aprobación, el pago y las fechas de publicación.";
     status.className="status-msg";button.textContent="Solicitud enviada";
     request.dataset.packageType="";request.dataset.amount="";
     document.getElementById("adSelectedSummary").textContent="Solicitud recibida y pendiente de revisión.";
   }catch(error){
-    console.error(error);await supabaseClient.storage.from("advertiser-submissions").remove([path]).catch(()=>{});
-    status.textContent="No pudimos registrar la solicitud. Revisá tu conexión e intentá nuevamente.";status.className="status-msg error";
-    button.disabled=false;button.textContent="Enviar solicitud de auspicio";
+    console.error(error);
+    if(uploaded.length)await supabaseClient.storage.from("advertiser-submissions").remove(uploaded.map(file=>file.path)).catch(()=>{});
+    status.textContent="No pudimos registrar la solicitud. Revisá tu conexión e intentá nuevamente.";
+    status.className="status-msg error";button.disabled=false;button.textContent="Enviar solicitud de auspicio";
   }
 });
 
