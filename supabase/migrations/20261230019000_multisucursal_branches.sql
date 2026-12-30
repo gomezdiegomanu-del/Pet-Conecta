@@ -34,7 +34,8 @@ begin
   insert into public.businesses
     (owner_id,name,category,address,locality,city,province,phone,whatsapp,email,website,status,parent_business_id)
   values
-    (v_parent.owner_id,btrim(p_branch_name),v_parent.category,p_address,p_locality,p_city,p_province,
+    (v_parent.owner_id,btrim(p_branch_name),v_parent.category,p_address,p_locality,
+     coalesce(p_city,v_parent.city),coalesce(p_province,v_parent.province),
      p_phone,p_whatsapp,p_email,p_website,'pending',p_parent_business_id)
   returning id into v_id;
   return v_id;
