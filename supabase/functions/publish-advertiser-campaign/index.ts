@@ -156,7 +156,7 @@ Deno.serve(async (req: Request) => {
       active: true,
       created_by: creatorId,
       expires_at: expiresAt,
-      advertiser_type: request.package_type === "national" ? "national" : "local",
+      advertiser_type: request.package_type,
       advertiser_name: request.advertiser_name,
       city: request.locality,
       province: request.province,
