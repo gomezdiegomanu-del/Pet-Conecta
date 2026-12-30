@@ -142,7 +142,7 @@ begin
     case when v_req.honorary_medal then 'honorary' else 'pending_payment' end,
     case when v_req.honorary_medal then v_now else null end,
     case when v_req.honorary_medal then private.commercial_next_due_on(v_now) else null end,
-    case when v_req.honorary_medal then v_now else null end,
+    null,
     v_req.honorary_medal,
     case when v_req.honorary_medal then 'Medalla Honorífica PET CONECTA' else null end,
     v_req.honorary_medal_awarded_at,v_req.honorary_medal_awarded_by,auth.uid())
