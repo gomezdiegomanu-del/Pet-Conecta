@@ -23,7 +23,8 @@ class _AdoptionsScreenState extends State<AdoptionsScreen> {
   final _client = Supabase.instance.client;
 
   List<Map<String, dynamic>> _adoptions = [];
-bool _loading = true;
+  bool _loading = true;
+  String _adoptionIntent = 'adopt';
 
 // Filtros de busqueda
 String _filterSpecies = 'all';
@@ -311,7 +312,7 @@ Future<void> _deleteAdoption(Map<String, dynamic> adoption) async {
             return AlertDialog(
               backgroundColor: Colors.white,
               title: const Text(
-                'Publicar una mascota',
+                'Dar una mascota en adopción',
                 style: TextStyle(
                   color: _adoptionForest,
                   fontWeight: FontWeight.bold,
@@ -1234,19 +1235,79 @@ Future<void> _showEditForm(Map<String, dynamic> adoption) async {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _showPublishForm,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Publicar una mascota'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _adoptionForest,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: _adoptionMint),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            '¿Qué querés hacer?',
+                            style: TextStyle(
+                              color: _adoptionForest,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.icon(
+                                  onPressed: () => setState(
+                                    () => _adoptionIntent = 'adopt',
+                                  ),
+                                  icon: const Icon(Icons.favorite_border),
+                                  label: const Text('Quiero adoptar'),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _adoptionIntent == 'adopt'
+                                        ? _adoptionForest
+                                        : _adoptionMuted,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    setState(
+                                      () => _adoptionIntent = 'offer',
+                                    );
+                                    await _showPublishForm();
+                                  },
+                                  icon: const Icon(Icons.add_a_photo_outlined),
+                                  label: const Text('Doy en adopción'),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: _adoptionForest,
+                                    side: const BorderSide(
+                                      color: _adoptionForest,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _adoptionIntent == 'adopt'
+                                ? 'Explorá las mascotas disponibles y contactá a quien las publica.'
+                                : 'Completá el formulario para ofrecer una mascota en adopción.',
+                            style: const TextStyle(
+                              color: _adoptionMuted,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Container(
