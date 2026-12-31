@@ -669,10 +669,12 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                     _field(description, 'Descripción', maxLines: 3),
                     _field(
                         services,
-                        widget.category == 'pet_shop'
-                            ? 'Productos disponibles'
-                            : 'Servicios ofrecidos',
-                        maxLines: 3),
+                        category == 'veterinary'
+                            ? 'Especialidades y tipos de atención (uno por línea)'
+                            : category == 'pet_shop'
+                                ? 'Productos y servicios disponibles (uno por línea)'
+                                : 'Tipos de servicios ofrecidos (uno por línea)',
+                        maxLines: 4),
                     if (category == 'veterinary') ...[
                       _field(
                         matricula,
@@ -1278,6 +1280,17 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                     icon: const Icon(Icons.add_business),
                     label: const Text('Registrar mi establecimiento')),
                 const SizedBox(height: 14),
+                if (!_loading && _error == null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '${rows.length} resultado(s) encontrado(s)',
+                      style: const TextStyle(
+                        color: _businessMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 if (_loading)
                   const Center(
                       child: Padding(
@@ -1296,7 +1309,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                           color: _businessMint,
                           borderRadius: BorderRadius.circular(16)),
                       child: const Text(
-                          'Todavía no hay establecimientos registrados en esta categoría. Podés registrar el primero.',
+                          'No encontramos resultados con esos filtros. Probá cambiar la ubicación, el horario o el servicio buscado.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: _businessGreen)))
                 else
