@@ -212,6 +212,7 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
     String neutered = pet?['neutered'] == true ? 'Sí' : (pet?['neutered'] == false ? 'No' : 'No informado');
     XFile? selectedImage;
     String? photoUrl = pet?['photo_url']?.toString();
+    // NOVIO/A se habilita individualmente para cada mascota.
     bool matchEnabled = pet?['match_enabled'] == true;
     final formKey = GlobalKey<FormState>();
 
