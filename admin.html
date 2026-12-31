@@ -172,18 +172,20 @@ async function approveAssociation(x){
  const {data:matches,error:findError}=await db.from("businesses").select("id,status").ilike("name",x.business_name).eq("category",category).limit(2);
  if(findError)throw findError;
  if(matches&&matches.length>1)throw new Error("Hay más de una ficha con ese nombre y categoría. No se aprobó para evitar vincular la solicitud al comercio equivocado.");
- if(matches&&matches.length===1){
-  const business=matches[0];
-  const {error:linkError}=await db.from("association_applications").update({business_id:business.id}).eq("id",x.id);
-  if(linkError)throw linkError;
-  const {error:statusError}=await db.rpc("admin_set_business_status",{p_business_id:business.id,p_status:"approved"});
-  if(statusError)throw statusError;
-   notify("No se aprobó la solicitud porque todavía no existe una ficha del comercio en el directorio. Creá o vinculá primero la ficha y luego volvé a aprobar; la solicitud sigue pendiente.");
- }else{
-  const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
-  if(applicationError)throw applicationError;
-  notify("Solicitud aprobada, pero no se encontró una ficha del directorio para vincular. No se creó el plan; primero creá o vinculá la ficha desde Comercios.");
- }
+ if(!matches||matches.length===0){notify("No se aprobó la solicitud porque todavía no existe una ficha del comercio en el directorio. Creá o vinculá primero la ficha y luego volvé a aprobar; la solicitud sigue pendiente.");return;}
+ const business=matches[0];
+ const {error:linkError}=await db.from("association_applications").update({business_id:business.id}).eq("id",x.id);
+ if(linkError)throw linkError;
+ const {error:statusError}=await db.rpc("admin_set_business_status",{p_business_id:business.id,p_status:"approved"});
+ if(statusError)throw statusError;
+ const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
+ if(applicationError)throw applicationError;
+ const {data:sub,error:subError}=await db.from("commercial_subscriptions").select("id,honorary_medal,initial_payment_ars,pending_amount_ars,amount_ars").eq("business_id",business.id).maybeSingle();
+ if(subError)throw subError;
+ if(sub&&!sub.honorary_medal&&Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars??0)>0){
+  const payment=await autoGeneratePaymentLink(sub.id);
+  notify(payment.email_sent?"Adhesión aprobada. Enlace enviado por correo. Notificación en la app: "+(payment.in_app_notified?"sí":"no"):"Adhesión aprobada; enlace generado, pero no se confirmó el correo. "+(payment.notification_error||"Revisá Brevo."));
+ }else notify("Adhesión aprobada. No requiere pago inicial o tiene Medalla Honorífica.");
 }
 async function openAssociationReceipt(x){
  if(!x.receipt_path){notify("Esta solicitud no tiene comprobante adjunto.");return}
@@ -198,6 +200,11 @@ async function openFiles(x){
  let html="<h3>Material promocional privado</h3>";
  for(const f of files){const {data,error}=await db.storage.from("advertiser-submissions").createSignedUrl(f.path,300);if(error)throw error;html+='<a class="filelink" target="_blank" rel="noopener" href="'+esc(data.signedUrl)+'">'+esc(f.name||f.path.split("/").pop())+" · Abrir archivo</a>"}
  showModal(html);
+}
+async function autoGeneratePaymentLink(subscriptionId){
+ const {data,error}=await db.functions.invoke("create-commercial-payment",{body:{subscription_id:subscriptionId}});
+ if(error)throw error;if(data?.error)throw new Error(data.error);
+ return data;
 }
 async function createPaymentLink(x){
  const {data,error}=await db.functions.invoke("create-commercial-payment",{body:{subscription_id:x.id}});
