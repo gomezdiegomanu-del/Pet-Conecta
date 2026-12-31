@@ -1740,7 +1740,7 @@ class _AdminScreenState extends State<AdminScreen> {
                               Text('WhatsApp comercial: ${item['whatsapp']}'),
                             if ((item['website_url'] ?? '').toString().isNotEmpty)
                               Text('Enlace: ${item['website_url']}'),
-                            Text('Paquete: ${item['package_type'] ?? '—'} · Importe: $ ${item['amount_ars'] ?? 0} por mes'),
+                            Text('Paquete: ${item['package_type'] ?? '—'} · Importe: \$ ${item['amount_ars'] ?? 0} por mes'),
                             Text('Ubicación: ${item['locality'] ?? '—'}, ${item['province'] ?? '—'}'),
                             if ((item['notes'] ?? '').toString().isNotEmpty)
                               Text('Comentario: ${item['notes']}'),
