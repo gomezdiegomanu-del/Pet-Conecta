@@ -161,7 +161,8 @@ function renderPlans(){
         document.getElementById("adSelectedSummary").textContent="Paquete "+plan.name+" · "+plan.scope+" · "+plan.price+" por mes.";
         document.getElementById("adType").value=plan.name+" · "+plan.scope;
         document.getElementById("adAmount").value=plan.price+" por mes";
-        document.getElementById("advertiserRequest").dataset.packageType=plan.code.replace("ad_","");
+        const packageType=plan.code.replace("ad_","");
+        document.getElementById("advertiserRequest").dataset.packageType=packageType==="nacional"?"national":packageType;
         document.getElementById("advertiserRequest").dataset.amount=String(amount);
         document.getElementById("advertiserRequest").hidden=false;
         document.getElementById("advertiserRequest").scrollIntoView({behavior:"smooth",block:"start"});
