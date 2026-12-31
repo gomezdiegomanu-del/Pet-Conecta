@@ -92,7 +92,7 @@ function buttonsFor(x){
  const s=x.status;let h="";
  const btn=(label,action,cls="")=>'<button class="btn '+cls+'" data-action="'+action+'" data-id="'+esc(x.id||x.user_id)+'">'+label+'</button>';
  if(currentSection==="advertising_requests"&&s==="pending_review")h+=btn("Ver material","files")+btn("Aprobar material","approveAd","primary")+btn("Rechazar","rejectAd","danger");
- if(currentSection==="advertising_requests"&&s!=="rejected")h+=btn(x.honorary_medal?"Retirar condición honorífica":"Designar ausp iciante honorífico (sin pago)","medal",x.honorary_medal?"":"primary");
+ if(currentSection==="advertising_requests"&&s!=="rejected")h+=btn(x.honorary_medal?"Retirar condición honorífica":"Designar como Honorífico (sin pago)","medal",x.honorary_medal?"":"primary");
  if(currentSection==="association_applications"&&s==="pending_review"){if(x.receipt_path)h+=btn("Ver comprobante","receipt");h+=btn("Aprobar","approveAssoc","primary")+btn("Pedir información","needsInfo")+btn("Rechazar","rejectAssoc","danger");}
  if(currentSection==="businesses"&&s==="pending")h+=btn("Aprobar","approveBusiness","primary")+btn("Rechazar","rejectBusiness","danger");
  if(currentSection==="commercial_subscriptions"){
