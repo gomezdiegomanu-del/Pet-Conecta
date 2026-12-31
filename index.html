@@ -103,7 +103,7 @@ footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{disp
  let rotationTimer=null,currentAds=[];
  const startRotation=ads=>{currentAds=ads;clearTimeout(rotationTimer);if(ads.length<2||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;let index=0;const advance=()=>{index=(index+1)%ads.length;const cards=track.querySelectorAll(".public-ad-card");if(cards[index])track.scrollTo({left:cards[index].offsetLeft-track.offsetLeft,behavior:"smooth"});const seconds=Math.max(5,Math.min(30,Number(ads[index].display_seconds)||8));rotationTimer=setTimeout(advance,seconds*1000)};const seconds=Math.max(5,Math.min(30,Number(ads[0].display_seconds)||8));rotationTimer=setTimeout(advance,seconds*1000)};
  track.addEventListener("mouseenter",()=>clearTimeout(rotationTimer));track.addEventListener("mouseleave",()=>startRotation(currentAds));
- const drawFallback=()=>{track.innerHTML=fallback.map(ad=>'<article class="public-ad-card"><img loading="lazy" src="'+ad.image+'" alt=""><div class="public-ad-content"><span class="public-ad-tag">'+ad.tag+'</span><h3>'+ad.title+'</h3><p>'+ad.body+'</p></div></article>').join("");startRotation(fallback);};
+ const drawFallback=()=>{track.innerHTML=fallback.map(ad=>'<article class="public-ad-card"><img loading="lazy" src="'+ad.image+'" alt=""><div class="public-ad-content"><span class="public-ad-tag">PET CONECTA · INSTITUCIONAL</span><h3>'+ad.title+'</h3><p>'+ad.body+'</p><div class="public-ad-actions"><a href="portal.html">Ingresar a PET CONECTA</a></div></div></article>').join("");startRotation(fallback);};
  const draw=ads=>{
   if(!ads.length){drawFallback();return;}
   track.innerHTML=ads.map(ad=>{
