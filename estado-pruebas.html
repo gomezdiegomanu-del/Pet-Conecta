@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--forest:#174b3a;--deep:#102f25;--emerald:#23845b;--mint:#e5f0e9;--cream:#f8f7f2;--gold:#c6a66b;--ink:#24342d;--muted:#78847d}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.65 "DM Sans",Arial,sans-serif}.wrap{width:min(900px,calc(100% - 32px));margin:auto}header{background:#fff;border-bottom:1px solid #e5e5dc}.nav{height:70px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font:800 16px Manrope,sans-serif;color:var(--forest)}a{color:var(--forest);font-weight:700;text-decoration:none}.hero{background:linear-gradient(120deg,var(--deep),var(--forest));color:#fff;padding:52px 0}.hero h1{font:800 clamp(32px,5vw,48px)/1.1 Manrope,sans-serif;margin:8px 0}.hero p{color:#dce9e1;max-width:700px;margin:0}.kicker{color:#e6cb93;text-transform:uppercase;font-size:12px;letter-spacing:.14em;font-weight:800}main{padding:42px 0 70px}.panel{background:#fff;border:1px solid #e5e8df;border-radius:20px;padding:24px;margin:18px 0;box-shadow:0 15px 40px #102f2510}.panel h2{font:800 23px Manrope,sans-serif;color:var(--forest);margin:0 0 12px}.panel p{color:var(--muted);margin:0 0 12px}.status{display:inline-block;background:#f3eddf;color:#80632e;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:800}.checklist{padding-left:22px;margin:12px 0}.checklist li{padding:7px 0;border-bottom:1px solid #edf0e9}.notice{background:var(--mint);border-radius:14px;padding:15px;color:var(--forest);font-size:14px}.btn{display:inline-block;background:var(--gold);padding:12px 19px;border-radius:30px;color:var(--ink);font-weight:800;margin-top:10px}footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:13px}
+*{box-sizing:border-box}body{visibility:hidden;margin:0;background:var(--cream);color:var(--ink);font:16px/1.65 "DM Sans",Arial,sans-serif}.wrap{width:min(900px,calc(100% - 32px));margin:auto}header{background:#fff;border-bottom:1px solid #e5e5dc}.nav{height:70px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font:800 16px Manrope,sans-serif;color:var(--forest)}a{color:var(--forest);font-weight:700;text-decoration:none}.hero{background:linear-gradient(120deg,var(--deep),var(--forest));color:#fff;padding:52px 0}.hero h1{font:800 clamp(32px,5vw,48px)/1.1 Manrope,sans-serif;margin:8px 0}.hero p{color:#dce9e1;max-width:700px;margin:0}.kicker{color:#e6cb93;text-transform:uppercase;font-size:12px;letter-spacing:.14em;font-weight:800}main{padding:42px 0 70px}.panel{background:#fff;border:1px solid #e5e8df;border-radius:20px;padding:24px;margin:18px 0;box-shadow:0 15px 40px #102f2510}.panel h2{font:800 23px Manrope,sans-serif;color:var(--forest);margin:0 0 12px}.panel p{color:var(--muted);margin:0 0 12px}.status{display:inline-block;background:#f3eddf;color:#80632e;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:800}.checklist{padding-left:22px;margin:12px 0}.checklist li{padding:7px 0;border-bottom:1px solid #edf0e9}.notice{background:var(--mint);border-radius:14px;padding:15px;color:var(--forest);font-size:14px}.btn{display:inline-block;background:var(--gold);padding:12px 19px;border-radius:30px;color:var(--ink);font-weight:800;margin-top:10px}footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -22,4 +22,17 @@
 <a class="btn" href="index.html#descarga">Ir a la descarga de PET CONECTA</a>
 </main>
 <footer><div class="wrap">PET CONECTA · Argentina · <a style="color:#fff" href="mailto:petconecta7@gmail.com">petconecta7@gmail.com</a></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async()=>{
+  try{
+    const client=window.supabase.createClient("https://uzpzzetvfxxeodvxjxaj.supabase.co","sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE");
+    const {data:{session}}=await client.auth.getSession();
+    if(!session){location.replace("portal.html?access=admin-only");return;}
+    const {data:isAdmin,error}=await client.rpc("is_admin");
+    if(error||isAdmin!==true){location.replace("portal.html?access=admin-only");return;}
+    document.body.style.visibility="visible";
+  }catch(_){location.replace("portal.html?access=admin-only");}
+})();
+</script>
 </body></html>
