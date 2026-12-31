@@ -362,7 +362,7 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
     final slide = _slides[_index];
     final seconds = slide['institutional'] == true
         ? 7
-        : ((slide['display_seconds'] as num?)?.toInt() ?? 10).clamp(5, 120);
+        : ((slide['display_seconds'] as num?)?.toInt() ?? 10).clamp(5, 120).toInt();
     _timer = Timer(Duration(seconds: seconds), () {
       if (!mounted) return;
       setState(() => _index = (_index + 1) % _slides.length);
