@@ -205,6 +205,9 @@ document.getElementById("advertisingForm").addEventListener("submit",async(event
   const form=event.currentTarget, status=document.getElementById("adFormStatus"), button=document.getElementById("adSubmitButton");
   const files=Array.from(document.getElementById("adFlyer").files||[]), request=document.getElementById("advertiserRequest");
   if(!request.dataset.packageType||!request.dataset.amount){status.textContent="Primero elegí un paquete de publicidad.";status.className="status-msg error";return;}
+  const scope=request.dataset.packageType,locality=form.elements["locality"].value.trim(),province=form.elements["province"].value.trim();
+  if(scope==="local"&&(!locality||!province)){status.textContent="Para el paquete Local indicá localidad y provincia, así podemos mostrar tu anuncio solo en esa zona.";status.className="status-msg error";document.getElementById(!locality?"adLocality":"adProvince").focus();return;}
+  if(scope==="regional"&&!province){status.textContent="Para el paquete Regional indicá la provincia donde se mostrará tu anuncio.";status.className="status-msg error";document.getElementById("adProvince").focus();return;}
   if(!form.reportValidity())return;
   if(files.length===0){status.textContent="Adjuntá al menos una imagen promocional.";status.className="status-msg error";return;}
   if(files.length>8){status.textContent="Podés adjuntar hasta 8 archivos.";status.className="status-msg error";return;}
