@@ -212,6 +212,7 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
     String neutered = pet?['neutered'] == true ? 'Sí' : (pet?['neutered'] == false ? 'No' : 'No informado');
     XFile? selectedImage;
     String? photoUrl = pet?['photo_url']?.toString();
+    bool matchEnabled = pet?['match_enabled'] == true;
     final formKey = GlobalKey<FormState>();
 
     Widget statusDropdown(String label, String value, ValueChanged<String> onChanged) =>
@@ -226,7 +227,7 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          title: Text(editing ? 'Editar mascota' : 'Publicar mascota en NOVIO/A'),
+          title: Text(editing ? 'Editar mascota' : 'Agregar mascota'),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
@@ -259,6 +260,15 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
                   const SizedBox(height: 10),
                   TextFormField(controller: locality, decoration: const InputDecoration(labelText: 'Localidad')),
                   const SizedBox(height: 10),
+                  const Divider(),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: matchEnabled,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Publicar esta mascota en NOVIO/A'),
+                    subtitle: const Text('Solo se publica esta mascota. Las demás permanecen privadas hasta que las habilites individualmente.'),
+                    onChanged: (value) => refresh(() => matchEnabled = value ?? false),
+                  ),
                   const Divider(),
                   Align(alignment: Alignment.centerLeft, child: Text('Documentación y salud', style: Theme.of(context).textTheme.titleSmall)),
                   statusDropdown('¿Tiene pedigree?', pedigree, (v) => refresh(() => pedigree = v)),
@@ -306,6 +316,7 @@ Future<String> _uploadPetPhoto(XFile image, String userId) async {
                   'neutered': neutered == 'No informado' ? null : neutered == 'Sí',
                   'health_info': healthInfo.text.trim().isEmpty ? null : healthInfo.text.trim(),
                   'contact_phone': contactPhone.text.trim().isEmpty ? null : contactPhone.text.trim(),
+                  'match_enabled': matchEnabled,
                 };
                 if (editing) {
                   final updated = await _client
