@@ -178,9 +178,7 @@ async function approveAssociation(x){
   if(linkError)throw linkError;
   const {error:statusError}=await db.rpc("admin_set_business_status",{p_business_id:business.id,p_status:"approved"});
   if(statusError)throw statusError;
-  const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
-  if(applicationError)throw applicationError;
-  const {data:sub,error:subError}=await db.from("commercial_subscriptions").select("id,honorary_medal,initial_payment_ars,pending_amount_ars,amount_ars").eq("business_id",business.id).maybeSingle();if(subError)throw subError;if(sub&&!sub.honorary_medal&&Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars??0)>0){const payment=await autoGeneratePaymentLink(sub.id);notify(payment.email_sent?"Adhesión aprobada. Enlace enviado por correo. Notificación en la app: "+(payment.in_app_notified?"sí":"no"):( "Adhesión aprobada y enlace generado, pero falló el correo. "+(payment.notification_error||"Revisá Brevo.") ));}else notify("Adhesión aprobada. No requiere pago inicial o tiene Medalla Honorífica.");
+   notify("No se aprobó la solicitud porque todavía no existe una ficha del comercio en el directorio. Creá o vinculá primero la ficha y luego volvé a aprobar; la solicitud sigue pendiente.");
  }else{
   const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
   if(applicationError)throw applicationError;
