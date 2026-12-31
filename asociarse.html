@@ -66,7 +66,7 @@ footer{background:var(--deep);color:#d0ded5;padding:24px 0;font-size:12px}.foot{
 <div class="form-grid">
 <div class="field"><label for="contactName">Nombre y apellido de contacto *</label><input id="contactName" name="contact_name" required maxlength="120" autocomplete="name"></div>
 <div class="field"><label for="businessName">Nombre del negocio / razón social *</label><input id="businessName" name="business_name" required maxlength="160"></div>
-<div class="field" id="professionalDataField" hidden><label for="professionalName">Profesional veterinario responsable (opcional)</label><input id="professionalName" name="professional_name" maxlength="120" placeholder="Nombre y apellido"><label for="professionalLicense" style="margin-top:8px">Matrícula profesional (opcional)</label><input id="professionalLicense" name="professional_license" maxlength="80" placeholder="Número de matrícula y consejo/colegio profesional"><small>Podés completar estos datos ahora o enviarlos más adelante si se solicitan para la revisión.</small></div>
+<div class="field" id="professionalDataField" hidden><label for="professionalName">Profesional veterinario responsable (opcional)</label><input id="professionalName" name="professional_name" maxlength="120" placeholder="Nombre y apellido"><label for="professionalLicense" style="margin-top:8px">Matrícula profesional veterinaria *</label><input id="professionalLicense" name="professional_license" required maxlength="80" placeholder="Número de matrícula y consejo/colegio profesional"><small>Obligatoria para solicitudes de veterinarias. Ingresá el número de matrícula del profesional responsable.</small></div>
 <div class="field" id="commercialPermitField" hidden><label for="commercialPermit">Habilitación comercial del PET SHOP (opcional)</label><input id="commercialPermit" name="commercial_permit" maxlength="120" placeholder="Número o referencia de habilitación"><small>Este dato es opcional en el formulario inicial.</small></div>
 <div class="field"><label for="phone">Teléfono / WhatsApp *</label><input id="phone" name="phone" required maxlength="40" autocomplete="tel"></div>
 <div class="field"><label for="contactEmail">Correo de contacto *</label><input id="contactEmail" name="contact_email" type="email" required maxlength="254" autocomplete="email"></div>
@@ -185,7 +185,7 @@ function updateProfessionalLicenseField(){
   const shopWrapper=document.getElementById("commercialPermitField");
   vetWrapper.hidden=!isVet;
   shopWrapper.hidden=!isPetShop;
-  document.getElementById("professionalLicense").required=false;
+  document.getElementById("professionalLicense").required=isVet;
   document.getElementById("professionalName").required=false;
   document.getElementById("commercialPermit").required=false;
 }
