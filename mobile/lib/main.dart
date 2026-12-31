@@ -548,6 +548,35 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Querés salir de tu cuenta de PET CONECTA?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo cerrar la sesión: $error')),
+      );
+    }
+  }
+
   int get navigationIndex {
     if (selected == 0) return 0;
     if (selected == 1) return 1;
@@ -615,6 +644,16 @@ class _HomeShellState extends State<HomeShell> {
             icon: const Icon(
               Icons.notifications_none_rounded,
               color: forest,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _confirmSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Salir'),
+            style: TextButton.styleFrom(
+              foregroundColor: forest,
+              textStyle: const TextStyle(fontWeight: FontWeight.w800),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
           ),
           const SizedBox(width: 8),
