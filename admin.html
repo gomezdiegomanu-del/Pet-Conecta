@@ -205,9 +205,11 @@ async function createPaymentLink(x){
  const {data,error}=await db.functions.invoke("create-commercial-payment",{body:{subscription_id:x.id}});
  if(error)throw error;
  if(data?.error)throw new Error(data.error);
- if(!data?.init_point)throw new Error("Mercado Pago no devolvió un enlace de pago.");
+ const checkoutUrl=data?.checkout_url||data?.init_point;
+ if(!checkoutUrl)throw new Error("Mercado Pago no devolvió un enlace de pago.");
  const amount=x.pending_amount_ars??x.initial_payment_ars??x.amount_ars;
- showModal('<h3>Link de pago de Mercado Pago</h3><p>Importe: <b>'+money(amount)+'</b></p><p class="muted">Compartí este enlace con el comercio o anunciante. El sistema registrará el pago y activará o renovará el plan cuando Mercado Pago lo confirme.</p><a class="filelink" target="_blank" rel="noopener" href="'+esc(data.init_point)+'">Abrir checkout de Mercado Pago</a><p class="meta">Podés copiar la dirección desde el enlace.</p>');
+ showModal('<h3>Link de pago de Mercado Pago</h3><p>Importe: <b>'+money(amount)+'</b></p><p class="muted">Compartí este enlace con el comercio o anunciante. El sistema registrará el pago y activará o renovará el plan cuando Mercado Pago lo confirme.</p><p class="meta">Orden: '+esc(data.order_id||"generada")+'</p><a class="filelink" target="_blank" rel="noopener" href="'+esc(checkoutUrl)+'">Abrir checkout de Mercado Pago</a><button class="btn primary" id="copyMpLink" type="button">Copiar enlace de pago</button>');
+ $("copyMpLink").onclick=async()=>{try{await navigator.clipboard.writeText(checkoutUrl);notify("Enlace de pago copiado.");}catch(e){notify("No se pudo copiar automáticamente. Abrí el enlace y copiá la dirección desde el navegador.");}};
 }
 async function recordPayment(x){
  const val=prompt("Importe acreditado en pesos (ARS):",String(x.pending_amount_ars??x.initial_payment_ars??x.amount_ars??0));if(val===null)return;
