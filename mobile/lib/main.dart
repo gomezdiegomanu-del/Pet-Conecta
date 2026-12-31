@@ -296,6 +296,24 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
   int _index = 0;
   Timer? _timer;
 
+  static const List<Map<String, String>> _petConectaPromos = [
+    {
+      'title': 'TODO PARA ELLOS, EN UN SOLO LUGAR',
+      'body': 'Perfil de tu mascota, servicios y comunidad para acompañarla cada día.',
+      'image_url': 'https://cdn.creativeclaw.co/u/93ae832c/images/7ab64e3e-adee-4af5-af5e-fc2a83856293.jpg',
+    },
+    {
+      'title': 'CONECTAR TAMBIÉN ES AYUDAR',
+      'body': 'Descubrí adopciones y compartí avisos de mascotas perdidas o encontradas.',
+      'image_url': 'https://cdn.creativeclaw.co/u/93ae832c/images/7e754b67-6829-400d-8161-4c50ad7befbe.jpg',
+    },
+    {
+      'title': 'VÍNCULOS MÁS RESPONSABLES',
+      'body': 'Explorá NOVIO/A. Cada mascota participa solo cuando su responsable lo decide.',
+      'image_url': 'https://cdn.creativeclaw.co/u/93ae832c/images/d3cb67a6-41f4-4031-824b-20ead5272911.jpg',
+    },
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -309,6 +327,9 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
   }
 
   Future<void> _load() async {
+    final promos = _petConectaPromos
+        .map((item) => <String, dynamic>{'institutional': true, ...item})
+        .toList();
     try {
       final now = DateTime.now().toUtc().toIso8601String();
       final rows = await _db
@@ -319,40 +340,30 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
           .lte('starts_at', now)
           .gt('expires_at', now)
           .order('created_at');
-
       if (!mounted) return;
       _slides
         ..clear()
-        ..add({
-          'institutional': true,
-          'title': 'UN MUNDO PARA ELLOS',
-          'body': 'Todo para tu mascota, en un solo lugar.',
-        })
+        ..addAll(promos)
         ..addAll(List<Map<String, dynamic>>.from(rows));
-      setState(() => _index = 0);
-      _schedule();
     } catch (_) {
       if (!mounted) return;
       _slides
         ..clear()
-        ..add({
-          'institutional': true,
-          'title': 'UN MUNDO PARA ELLOS',
-          'body': 'Todo para tu mascota, en un solo lugar.',
-        });
-      setState(() => _index = 0);
-      _schedule();
+        ..addAll(promos);
     }
+    if (!mounted) return;
+    setState(() => _index = 0);
+    _schedule();
   }
 
   void _schedule() {
     _timer?.cancel();
-    if (_slides.length < 2) {
-      _timer = Timer(const Duration(seconds: 45), _load);
-      return;
-    }
-    final seconds = (_slides[_index]['display_seconds'] as num?)?.toInt() ?? 10;
-    _timer = Timer(Duration(seconds: seconds.clamp(5, 120).toInt()), () {
+    if (_slides.isEmpty) return;
+    final slide = _slides[_index];
+    final seconds = slide['institutional'] == true
+        ? 7
+        : ((slide['display_seconds'] as num?)?.toInt() ?? 10).clamp(5, 120);
+    _timer = Timer(Duration(seconds: seconds), () {
       if (!mounted) return;
       setState(() => _index = (_index + 1) % _slides.length);
       _schedule();
@@ -388,14 +399,12 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (institutional)
-              Image.asset('assets/images/inicio.jpg', fit: BoxFit.cover)
-            else if (hasImage)
+            if (hasImage)
               Image.network(
                 imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  decoration: const BoxDecoration(
+                errorBuilder: (_, __, ___) => const DecoratedBox(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [forest, emerald],
                       begin: Alignment.topLeft,
@@ -414,62 +423,77 @@ class _HomeAdvertisingCarouselState extends State<HomeAdvertisingCarousel> {
                   ),
                 ),
               ),
-            Container(color: Colors.black.withValues(alpha: 0.42)),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    forest.withValues(alpha: 0.88),
+                    forest.withValues(alpha: 0.42),
+                    Colors.transparent,
+                  ],
+                  stops: const [0, 0.58, 1],
+                ),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: gold,
                           borderRadius: BorderRadius.circular(30),
                         ),
                         child: Text(
                           institutional ? 'PET CONECTA' : 'ANUNCIANTE',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: forest,
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.3,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.1,
                           ),
                         ),
                       ),
                       const Spacer(),
                       Text(
-                        '${_index + 1}/${_slides.length}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                        '\${_index + 1}/\${_slides.length}',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
                   const Spacer(),
-                  Text(
-                    institutional
-                        ? 'UN MUNDO PARA ELLOS'
-                        : (slide['title']?.toString() ?? slide['advertiser_name']?.toString() ?? 'Anuncio'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 23,
-                      height: 1.12,
-                      fontWeight: FontWeight.w900,
+                  SizedBox(
+                    width: MediaQuery.of(context).size.width * 0.68,
+                    child: Text(
+                      slide['title']?.toString() ?? slide['advertiser_name']?.toString() ?? 'Anuncio',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        height: 1.08,
+                        fontWeight: FontWeight.w900,
+                        shadows: [Shadow(color: Colors.black45, blurRadius: 8)],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 7),
-                  Text(
-                    institutional
-                        ? 'Todo para tu mascota, en un solo lugar.'
-                        : (slide['body']?.toString().isNotEmpty == true
-                            ? slide['body'].toString()
-                            : (slide['advertiser_name']?.toString() ?? 'Conocé este comercio')),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.35),
+                  SizedBox(
+                    width: MediaQuery.of(context).size.width * 0.68,
+                    child: Text(
+                      slide['body']?.toString().isNotEmpty == true
+                          ? slide['body'].toString()
+                          : (slide['advertiser_name']?.toString() ?? 'Conocé este comercio'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.3),
+                    ),
                   ),
                 ],
               ),
