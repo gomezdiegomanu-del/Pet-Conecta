@@ -23,6 +23,9 @@ class BusinessDirectoryScreen extends StatefulWidget {
 class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with WidgetsBindingObserver {
   final _db = Supabase.instance.client;
   final _search = TextEditingController();
+  String _locationFilter = '';
+  String _hoursFilter = '';
+  String _serviceFilter = '';
   List<Map<String, dynamic>> _businesses = [];
   final Map<String, List<Map<String, dynamic>>> _servicesByBusiness = {};
   final Map<String, Map<String, dynamic>> _subscriptionByBusiness = {};
@@ -213,18 +216,30 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
 
   List<Map<String, dynamic>> get _filtered {
     final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return _businesses;
-    return _businesses
-        .where((b) => [
-              b['name'],
-              b['description'],
-              b['city'],
-              b['province'],
-              b['locality'],
-              b['address'],
-              b['services'],
-            ].whereType<Object>().join(' ').toLowerCase().contains(q))
-        .toList();
+    final location = _locationFilter.trim().toLowerCase();
+    final hours = _hoursFilter.trim().toLowerCase();
+    final service = _serviceFilter.trim().toLowerCase();
+    return _businesses.where((b) {
+      final detailedServices = (_servicesByBusiness[b['id'].toString()] ?? [])
+          .map((item) => '${item['title'] ?? ''} ${item['description'] ?? ''}')
+          .join(' ');
+      final searchable = [
+        b['name'], b['description'], b['city'], b['province'],
+        b['locality'], b['address'], b['services'], b['opening_hours'],
+        detailedServices,
+      ].whereType<Object>().join(' ').toLowerCase();
+      final businessLocation = [
+        b['city'], b['province'], b['locality'], b['address'],
+      ].whereType<Object>().join(' ').toLowerCase();
+      final serviceText = [
+        b['description'], b['services'], detailedServices,
+      ].whereType<Object>().join(' ').toLowerCase();
+      final scheduleText = (b['opening_hours'] ?? '').toString().toLowerCase();
+      return (q.isEmpty || searchable.contains(q)) &&
+          (location.isEmpty || businessLocation.contains(location)) &&
+          (hours.isEmpty || scheduleText.contains(hours)) &&
+          (service.isEmpty || serviceText.contains(service));
+    }).toList();
   }
 
   int _businessPlanRank(Map<String, dynamic>? sub) {
@@ -1197,10 +1212,66 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                 TextField(
                     controller: _search,
                     onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                        labelText: widget.category == 'pet_shop'
+                            ? 'Buscar PET SHOP, producto o servicio'
+                            : widget.servicesMode
+                                ? 'Buscar tipo de servicio o prestador'
+                                : 'Buscar veterinaria o especialidad',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Borrar búsqueda',
+                                onPressed: () {
+                                  _search.clear();
+                                  setState(() {});
+                                },
+                                icon: const Icon(Icons.close)),
+                        border: const OutlineInputBorder())),
+                const SizedBox(height: 10),
+                TextField(
+                    onChanged: (value) => setState(() => _locationFilter = value),
                     decoration: const InputDecoration(
-                        labelText: 'Buscar por nombre, localidad o servicio',
-                        prefixIcon: Icon(Icons.search),
+                        labelText: 'Ubicación: localidad, ciudad o provincia',
+                        prefixIcon: Icon(Icons.location_on_outlined),
                         border: OutlineInputBorder())),
+                const SizedBox(height: 10),
+                TextField(
+                    onChanged: (value) => setState(() => _hoursFilter = value),
+                    decoration: const InputDecoration(
+                        labelText: 'Horario de atención (ej.: mañana, tarde, sábado)',
+                        prefixIcon: Icon(Icons.schedule),
+                        border: OutlineInputBorder())),
+                const SizedBox(height: 10),
+                TextField(
+                    onChanged: (value) => setState(() => _serviceFilter = value),
+                    decoration: InputDecoration(
+                        labelText: widget.category == 'veterinary'
+                            ? 'Especialidad o tipo de atención'
+                            : widget.category == 'pet_shop'
+                                ? 'Producto o servicio buscado'
+                                : 'Tipo de servicio buscado',
+                        prefixIcon: const Icon(Icons.medical_services_outlined),
+                        border: const OutlineInputBorder())),
+                Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                        onPressed: _search.text.isEmpty &&
+                                _locationFilter.isEmpty &&
+                                _hoursFilter.isEmpty &&
+                                _serviceFilter.isEmpty
+                            ? null
+                            : () {
+                                _search.clear();
+                                setState(() {
+                                  _locationFilter = '';
+                                  _hoursFilter = '';
+                                  _serviceFilter = '';
+                                });
+                              },
+                        icon: const Icon(Icons.filter_alt_off),
+                        label: const Text('Limpiar filtros'))),
                 const SizedBox(height: 10),
                 FilledButton.icon(
                     onPressed: () => _edit(),
