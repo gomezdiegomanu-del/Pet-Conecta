@@ -524,16 +524,26 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _loadAdminAccess() async {
+    final client = Supabase.instance.client;
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) return;
-      final row = await Supabase.instance.client
-          .from('admin_users')
-          .select('user_id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-      if (mounted) setState(() => _isAdmin = row != null);
-    } catch (_) {
+      // Use the secured database authorization function instead of reading
+      // admin_users directly, because that table is protected by RLS.
+      var user = client.auth.currentUser;
+      if (user == null) {
+        final session = client.auth.currentSession;
+        if (session != null) user = session.user;
+      }
+      if (user == null) {
+        if (mounted) setState(() => _isAdmin = false);
+        return;
+      }
+
+      final result = await client.rpc('is_admin');
+      final isAdmin = result == true;
+      if (mounted) setState(() => _isAdmin = isAdmin);
+      debugPrint('Acceso de administración verificado para ${user.email}: $isAdmin');
+    } catch (error) {
+      debugPrint('No se pudo verificar el acceso de administración: $error');
       if (mounted) setState(() => _isAdmin = false);
     }
   }
