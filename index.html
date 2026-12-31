@@ -65,11 +65,8 @@ footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{disp
 <section class="advertisers" id="auspiciantes"><div class="wrap">
 <div class="ad-head"><div class="kicker">Un mundo para ellos</div><h2>Todo lo que PET CONECTA te acerca</h2><p>Deslizá y descubrí cómo conectar, cuidar y ayudar desde un mismo lugar.</p></div>
 <div class="public-ad-carousel"><div class="public-ad-controls"><button type="button" id="publicAdPrev" aria-label="Anuncio anterior">‹</button><button type="button" id="publicAdNext" aria-label="Anuncio siguiente">›</button></div>
-<div class="public-ad-track" id="publicAdTrack">
-<article class="public-ad-card"><img loading="lazy" src="https://cdn.creativeclaw.co/u/93ae832c/images/7ab64e3e-adee-4af5-af5e-fc2a83856293.jpg" alt="Perro y gato juntos en casa"><div class="public-ad-content"><span class="public-ad-tag">TU MASCOTA, MÁS CERCA</span><h3>Todo para ellos, en un solo lugar</h3><p>Creá su perfil, explorá servicios y compartí con una comunidad que también los quiere.</p></div></article>
-<article class="public-ad-card"><img loading="lazy" src="https://cdn.creativeclaw.co/u/93ae832c/images/7e754b67-6829-400d-8161-4c50ad7befbe.jpg" alt="Persona ayudando a un perro"><div class="public-ad-content"><span class="public-ad-tag">CONECTAR ES AYUDAR</span><h3>Una oportunidad puede cambiarlo todo</h3><p>Conocé publicaciones de adopción y ayudá a difundir mascotas perdidas o encontradas.</p></div></article>
-<article class="public-ad-card"><img loading="lazy" src="https://cdn.creativeclaw.co/u/93ae832c/images/d3cb67a6-41f4-4031-824b-20ead5272911.jpg" alt="Mascotas y sus responsables en un parque"><div class="public-ad-content"><span class="public-ad-tag">BIENESTAR Y RESPONSABILIDAD</span><h3>Conexiones responsables</h3><p>Explorá NOVIO/A. Cada mascota participa solo cuando su responsable lo decide.</p></div></article>
-</div></div>
+<div class="public-ad-location" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;max-width:700px;margin:0 auto 18px"><label style="display:grid;gap:5px;color:#174b3a;font-size:13px;font-weight:700">Provincia<input id="publicAdProvince" placeholder="Ej.: Corrientes" autocomplete="address-level1" style="padding:11px 13px;border:1px solid #dce4dc;border-radius:10px"></label><label style="display:grid;gap:5px;color:#174b3a;font-size:13px;font-weight:700">Localidad<input id="publicAdCity" placeholder="Ej.: Goya" autocomplete="address-level2" style="padding:11px 13px;border:1px solid #dce4dc;border-radius:10px"></label></div>
+<div class="public-ad-track" id="publicAdTrack"><div class="public-ad-empty"><strong>Publicidad PET CONECTA</strong>Buscando campañas activas para tu ubicación…</div></div></div>
 <div class="ad-join"><a href="portal.html">Ingresar a PET CONECTA</a></div></div></section>
 <section class="about" id="proyecto"><div class="wrap about-grid">
 <div><div class="kicker">Nacida para conectar</div><h2>Una comunidad para toda Argentina.</h2><p>PET CONECTA nace en Argentina con el objetivo de conectar a quienes aman, cuidan y protegen a los animales. Queremos crecer junto a la comunidad, escuchando sus necesidades y mejorando paso a paso.</p>
@@ -83,44 +80,55 @@ footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{disp
 <footer><div class="wrap foot"><div><strong>PET CONECTA</strong> · Un mundo para ellos.</div><div>Argentina · © 2026 PET CONECTA</div><div><a href="asociarse.html">Quiero asociarme a la app</a></div><div><a href="portal.html">Entrar al portal web</a></div><div><a href="privacy.html">Privacidad</a> · <a href="terms.html">Términos</a> · <a href="delete-account.html">Eliminar cuenta</a> · <a href="mailto:petconecta7@gmail.com">Contacto</a></div></div></footer>
 <script>
 (function(){
- const track=document.getElementById("publicAdTrack");
- const prev=document.getElementById("publicAdPrev");
- const next=document.getElementById("publicAdNext");
+ const track=document.getElementById("publicAdTrack"),prev=document.getElementById("publicAdPrev"),next=document.getElementById("publicAdNext");
  if(!track||!prev||!next)return;
  const move=dir=>track.scrollBy({left:dir*Math.max(280,track.clientWidth*.82),behavior:"smooth"});
- prev.onclick=()=>move(-1); next.onclick=()=>move(1);
- if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-  let timer=setInterval(()=>{if(track.scrollLeft+track.clientWidth>=track.scrollWidth-8)track.scrollTo({left:0,behavior:"smooth"});else move(1)},5200);
-  track.addEventListener("mouseenter",()=>clearInterval(timer),{once:true});
- }
+ prev.onclick=()=>move(-1);next.onclick=()=>move(1);
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (async function(){
- const track=document.getElementById("publicAdTrack");
+ const track=document.getElementById("publicAdTrack"),provinceInput=document.getElementById("publicAdProvince"),cityInput=document.getElementById("publicAdCity");
  if(!track||!window.supabase)return;
  const client=window.supabase.createClient("https://uzpzzetvfxxeodvxjxaj.supabase.co","sb_publishable_HuHjkQ37yRQ0xiiCxTXTPw_8yldDZBE");
- const safeLink=value=>{try{const u=new URL(value);return u.protocol==="https:"?u.href:""}catch{return ""}};
- const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
- try{
-  const now=new Date().toISOString();
-  const {data,error}=await client.from("app_announcements").select("id,title,body,image_url,link_url,advertiser_name,city,province,whatsapp,media_type,advertiser_type,display_seconds").eq("active",true).eq("status","active").lte("starts_at",now).gt("expires_at",now).order("starts_at",{ascending:false}).limit(20);
-  if(error)throw error;
-  if(!data||!data.length)return;
-  track.closest(".advertisers").hidden=false;
-  track.insertAdjacentHTML("beforeend",data.map(ad=>{
-   const link=safeLink(ad.link_url),digits=String(ad.whatsapp||"").replace(/\\D/g,""),wa=digits?"https://wa.me/"+digits:"";
-   return '<article class="public-ad-card">'+(ad.image_url?'<img loading="lazy" src="'+esc(ad.image_url)+'" alt="Publicidad de '+esc(ad.advertiser_name||"anunciante")+'">':'')+'<div class="public-ad-content"><span class="public-ad-tag">ANUNCIANTE</span><h3>'+esc(ad.title)+'</h3><p>'+esc(ad.body)+'</p><p>'+esc([ad.advertiser_name,ad.city,ad.province].filter(Boolean).join(" · "))+'</p><div class="public-ad-actions">'+(link?'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Conocer más</a>':"")+(wa?'<a class="secondary" target="_blank" rel="noopener noreferrer" href="'+wa+'">WhatsApp</a>':"")+'</div></div></article>';
-  }).join(""));
-  const move=dir=>track.scrollBy({left:dir*Math.max(280,track.clientWidth*.8),behavior:"smooth"});
-  document.getElementById("publicAdPrev").onclick=()=>move(-1);
-  document.getElementById("publicAdNext").onclick=()=>move(1);
-  if(data.length>1&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-   let timer=setInterval(()=>{if(track.scrollLeft+track.clientWidth>=track.scrollWidth-8)track.scrollTo({left:0,behavior:"smooth"});else move(1)},5000);
-   track.addEventListener("mouseenter",()=>clearInterval(timer),{once:true});
-  }
- }catch(error){console.warn("No se pudo cargar el carrusel de anunciantes:",error)}
+ const fallback=[
+  {image:"https://cdn.creativeclaw.co/u/93ae832c/images/7ab64e3e-adee-4af5-af5e-fc2a83856293.jpg",tag:"TU MASCOTA, MÁS CERCA",title:"Todo para ellos, en un solo lugar",body:"Creá su perfil, explorá servicios y compartí con una comunidad que también los quiere."},
+  {image:"https://cdn.creativeclaw.co/u/93ae832c/images/7e754b67-6829-400d-8161-4c50ad7befbe.jpg",tag:"CONECTAR ES AYUDAR",title:"Una oportunidad puede cambiarlo todo",body:"Conocé publicaciones de adopción y ayudá a difundir mascotas perdidas o encontradas."},
+  {image:"https://cdn.creativeclaw.co/u/93ae832c/images/d3cb67a6-41f4-4031-824b-20ead5272911.jpg",tag:"BIENESTAR Y RESPONSABILIDAD",title:"Conexiones responsables",body:"Explorá NOVIO/A. Cada mascota participa solo cuando su responsable lo decide."}
+ ];
+ const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
+ const safeLink=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:""}catch{return ""}};
+ const drawFallback=()=>{track.innerHTML=fallback.map(ad=>'<article class="public-ad-card"><img loading="lazy" src="'+ad.image+'" alt=""><div class="public-ad-content"><span class="public-ad-tag">'+ad.tag+'</span><h3>'+ad.title+'</h3><p>'+ad.body+'</p></div></article>').join("");};
+ const draw=ads=>{
+  if(!ads.length){drawFallback();return;}
+  track.innerHTML=ads.map(ad=>{
+   const link=safeLink(ad.link_url),digits=String(ad.whatsapp||"").replace(/\D/g,""),wa=digits?"https://wa.me/"+digits:"";
+   const scope=norm(ad.advertiser_type),label=["national","nacional"].includes(scope)?"NACIONAL":["regional","region"].includes(scope)?"REGIONAL · "+(ad.province||"PROVINCIA"):"LOCAL · "+(ad.city||"LOCALIDAD");
+   return '<article class="public-ad-card">'+(ad.image_url?'<img loading="lazy" src="'+esc(ad.image_url)+'" alt="Publicidad de '+esc(ad.advertiser_name||"anunciante")+'">':'')+'<div class="public-ad-content"><span class="public-ad-tag">'+esc(label)+'</span><h3>'+esc(ad.title)+'</h3><p>'+esc(ad.body)+'</p><p>'+esc([ad.advertiser_name,ad.city,ad.province].filter(Boolean).join(" · "))+'</p><div class="public-ad-actions">'+(link?'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Conocer más</a>':"")+(wa?'<a class="secondary" target="_blank" rel="noopener noreferrer" href="'+wa+'">WhatsApp</a>':"")+'</div></div></article>';
+  }).join("");
+ };
+ async function refresh(){
+  const province=norm(provinceInput?.value),city=norm(cityInput?.value),now=new Date().toISOString();
+  try{
+   const {data,error}=await client.from("app_announcements").select("id,title,body,image_url,link_url,advertiser_name,city,province,whatsapp,media_type,advertiser_type,display_seconds").eq("active",true).eq("status","active").lte("starts_at",now).gt("expires_at",now).order("starts_at",{ascending:false}).limit(100);
+   if(error)throw error;
+   const targeted=(data||[]).filter(ad=>{
+    const scope=norm(ad.advertiser_type),adProvince=norm(ad.province),adCity=norm(ad.city);
+    if(["national","nacional"].includes(scope))return true;
+    if(["regional","region"].includes(scope))return !!province&&!!adProvince&&adProvince===province;
+    if(["local","local"].includes(scope))return !!province&&!!city&&adProvince===province&&adCity===city;
+    return false;
+   });
+   draw(targeted);
+  }catch(error){drawFallback();console.warn("No se pudieron cargar los anuncios:",error);}
+ }
+ let timer;
+ const schedule=()=>{clearTimeout(timer);timer=setTimeout(refresh,350)};
+ provinceInput?.addEventListener("change",refresh);cityInput?.addEventListener("change",refresh);
+ provinceInput?.addEventListener("keydown",e=>{if(e.key==="Enter")refresh()});cityInput?.addEventListener("keydown",e=>{if(e.key==="Enter")refresh()});
+ refresh();
 })();
 </script>
 </body></html>
