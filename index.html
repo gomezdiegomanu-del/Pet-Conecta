@@ -112,7 +112,7 @@ footer{padding:30px 0;background:#102f25;color:#c8d8cf;font-size:13px}.foot{disp
   track.insertAdjacentHTML("beforeend",data.map(ad=>{
    const link=safeLink(ad.link_url),digits=String(ad.whatsapp||"").replace(/\\D/g,""),wa=digits?"https://wa.me/"+digits:"";
    return '<article class="public-ad-card">'+(ad.image_url?'<img loading="lazy" src="'+esc(ad.image_url)+'" alt="Publicidad de '+esc(ad.advertiser_name||"anunciante")+'">':'')+'<div class="public-ad-content"><span class="public-ad-tag">ANUNCIANTE</span><h3>'+esc(ad.title)+'</h3><p>'+esc(ad.body)+'</p><p>'+esc([ad.advertiser_name,ad.city,ad.province].filter(Boolean).join(" · "))+'</p><div class="public-ad-actions">'+(link?'<a target="_blank" rel="noopener noreferrer" href="'+esc(link)+'">Conocer más</a>':"")+(wa?'<a class="secondary" target="_blank" rel="noopener noreferrer" href="'+wa+'">WhatsApp</a>':"")+'</div></div></article>';
-  }).join("");
+  }).join(""));
   const move=dir=>track.scrollBy({left:dir*Math.max(280,track.clientWidth*.8),behavior:"smooth"});
   document.getElementById("publicAdPrev").onclick=()=>move(-1);
   document.getElementById("publicAdNext").onclick=()=>move(1);
