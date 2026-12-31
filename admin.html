@@ -84,7 +84,7 @@ function detailFor(x){
  const fields={advertising_requests:["ad_title","ad_description","contact_name","contact_email","phone","whatsapp","website_url","package_type","amount_ars","locality","province","notes"],association_applications:["category","plan_code","contact_name","contact_email","invoice_email","phone","tax_id","tax_condition","billing_address","locality","province","receipt_path","notes"],businesses:["category","email","phone","address","city","province","status"],commercial_subscriptions:["plan_code","amount_ars","initial_payment_ars","pending_plan_code","pending_amount_ars","due_on","status","honorary_medal"],content_reports:["content_type","content_id","reason","status"],community_posts:["body","is_visible","created_at"],adoptions:["description","status","created_at"],lost_found_reports:["description","status","created_at"],admin_users:["email","role"]};
  let html=(fields[currentSection]||["status","created_at"]).filter(k=>x[k]!==undefined&&x[k]!==null&&x[k]!=="").map(k=>'<div><b>'+esc(k.replaceAll("_"," "))+'</b>: '+esc(typeof x[k]==="object"?JSON.stringify(x[k]):x[k])+'</div>').join("");
  if(currentSection==="advertising_requests") html+='<div class="notice"><b>Comprobante de pago:</b> esta solicitud no admite adjuntar comprobantes. En esta etapa solo se revisa el material; el pago se controla en “Planes y pagos” cuando exista una suscripción.</div>';
- if(currentSection==="association_applications") html+=x.receipt_path?'<div class="notice"><b>Comprobante:</b> archivo adjunto disponible para revisión.</div>':'<div class="notice"><b>Comprobante:</b> esta solicitud no tiene ningún archivo de comprobante adjunto. No registres ni des por acreditado el pago sin verificarlo por otro medio.</div>';
+ if(currentSection==="association_applications") html+=x.receipt_path?'<div class="notice"><b>Comprobante:</b> archivo adjunto disponible para revisión.</div>':'<div class="notice"><b>Pago:</b> no se solicita comprobante al enviar la adhesión. Después de aprobar y vincular el comercio, generá el enlace de Mercado Pago desde “Planes y pagos”.</div>';
  if(currentSection==="commercial_subscriptions") { const ps=Array.isArray(x.commercial_payments)?x.commercial_payments:[]; html+='<div><b>Historial de pagos:</b> '+(ps.length?ps.map(p=>esc(p.status)+" · "+money(p.amount_ars)+" · "+esc(p.provider)+" · "+esc(p.paid_at||p.created_at)).join(" | "):"Sin pagos registrados")+"</div>"; }
  return html;
 }
@@ -166,7 +166,7 @@ async function runAction(action,x){
  finally{setBusy(false);await openSection(currentSection)}
 }
 async function approveAssociation(x){
- if(!confirm("¿Aprobar esta adhesión? Se vinculará la ficha del comercio y se activará el plan solicitado. El pago y su comprobante se gestionan después de esta aprobación, según el formulario web."))return;
+ if(!confirm("¿Aprobar esta adhesión? Se vinculará la ficha del comercio y se creará el plan solicitado en estado pendiente de pago. Después deberás generar el enlace de Mercado Pago desde “Planes y pagos”."))return;
  const planCode=String(x.plan_code||"");
  const category=planCode.startsWith("petshop_")?"pet_shop":"veterinary";
  const {data:matches,error:findError}=await db.from("businesses").select("id,status").ilike("name",x.business_name).eq("category",category).limit(2);
@@ -180,11 +180,11 @@ async function approveAssociation(x){
   if(statusError)throw statusError;
   const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
   if(applicationError)throw applicationError;
-  notify("Adhesión aprobada. La ficha quedó vinculada y el plan solicitado fue activado. Ahora corresponde informar al comercio cómo realizar el pago y presentar el comprobante.");
+  notify("Adhesión aprobada. La ficha quedó vinculada y el plan se creó pendiente de pago. Ahora generá el enlace de Mercado Pago desde “Planes y pagos” y compartilo con el comercio.");
  }else{
   const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
   if(applicationError)throw applicationError;
-  notify("Solicitud aprobada, pero no se encontró una ficha del directorio para vincular. El plan no fue activado; hay que crear o vincular la ficha desde Comercios.");
+  notify("Solicitud aprobada, pero no se encontró una ficha del directorio para vincular. No se creó el plan; primero creá o vinculá la ficha desde Comercios.");
  }
 }
 async function openAssociationReceipt(x){
