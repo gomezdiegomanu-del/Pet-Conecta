@@ -195,6 +195,7 @@ document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>
     summary.textContent="Inscripción única: $ 10.000. Primer mes: bonificación de $ 10.000 sobre la cuota del plan. Desde el segundo mes se paga la cuota mensual completa.";
   }
 }));
+if(location.hash==="#auspiciantes"||location.hash==="#anunciantes"){selectedCategory="anunciante_local";document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.category===selectedCategory));}
 renderPlans();
 updateProfessionalLicenseField();
 
