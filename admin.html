@@ -144,12 +144,12 @@ async function runAction(action,x){
  switch(action){
  case "files":await openFiles(x);break;
  case "receipt":await openAssociationReceipt(x);break;
- case "approveAd":{const {error}=await db.rpc("admin_approve_advertising_request",{p_request_id:id});if(error)throw error;notify("Material aprobado. La solicitud queda pendiente de pago.");break;}
+ case "approveAd":{const {data:subId,error}=await db.rpc("admin_approve_advertising_request",{p_request_id:id});if(error)throw error;if(subId){const payment=await autoGeneratePaymentLink(subId);notify(payment.email_sent?"Aprobación realizada. Enlace generado y enviado automáticamente al anunciante por correo.":"Aprobación realizada y enlace generado. No se pudo confirmar el envío del correo.");}else notify("Solicitud aprobada. No requiere pago o no se generó una suscripción.");break;}
  case "rejectAd":{const {error}=await db.from("advertising_requests").update({status:"rejected"}).eq("id",id);if(error)throw error;notify("Solicitud rechazada.");break;}
  case "approveAssoc":await approveAssociation(x);break;
  case "needsInfo":{const {error}=await db.from("association_applications").update({status:"needs_info"}).eq("id",id);if(error)throw error;notify("Solicitud marcada para pedir información.");break;}
  case "rejectAssoc":{const {error}=await db.from("association_applications").update({status:"rejected"}).eq("id",id);if(error)throw error;notify("Solicitud rechazada.");break;}
- case "approveBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});if(error)throw error;notify("Comercio aprobado y plan gestionado por el sistema.");break;}
+ case "approveBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"approved"});if(error)throw error;const {data:sub,error:subError}=await db.from("commercial_subscriptions").select("id,honorary_medal,initial_payment_ars,pending_amount_ars,amount_ars").eq("business_id",id).maybeSingle();if(subError)throw subError;if(sub&&!sub.honorary_medal&&Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars??0)>0){const payment=await autoGeneratePaymentLink(sub.id);notify(payment.email_sent?"Comercio aprobado. El enlace de pago se envió automáticamente por correo.":"Comercio aprobado y enlace generado, pero no se confirmó el envío del correo.");}else notify("Comercio aprobado. No requiere pago inicial o tiene Medalla Honorífica.");break;}
  case "rejectBusiness":{const {error}=await db.rpc("admin_set_business_status",{p_business_id:id,p_status:"rejected"});if(error)throw error;notify("Comercio rechazado.");break;}
  case "recordPayment":await recordPayment(x);break;
  case "createPaymentLink":await createPaymentLink(x);break;
@@ -166,7 +166,7 @@ async function runAction(action,x){
  finally{setBusy(false);await openSection(currentSection)}
 }
 async function approveAssociation(x){
- if(!confirm("¿Aprobar esta adhesión? Se vinculará la ficha del comercio y se creará el plan solicitado en estado pendiente de pago. Después deberás generar el enlace de Mercado Pago desde “Planes y pagos”."))return;
+ if(!confirm("¿Aprobar esta adhesión? Se vinculará la ficha, se generará automáticamente el enlace de Mercado Pago y se enviará al correo del solicitante."))return;
  const planCode=String(x.plan_code||"");
  const category=planCode.startsWith("petshop_")?"pet_shop":"veterinary";
  const {data:matches,error:findError}=await db.from("businesses").select("id,status").ilike("name",x.business_name).eq("category",category).limit(2);
@@ -180,7 +180,7 @@ async function approveAssociation(x){
   if(statusError)throw statusError;
   const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
   if(applicationError)throw applicationError;
-  notify("Adhesión aprobada. La ficha quedó vinculada y el plan se creó pendiente de pago. Ahora generá el enlace de Mercado Pago desde “Planes y pagos” y compartilo con el comercio.");
+  const {data:sub,error:subError}=await db.from("commercial_subscriptions").select("id,honorary_medal,initial_payment_ars,pending_amount_ars,amount_ars").eq("business_id",business.id).maybeSingle();if(subError)throw subError;if(sub&&!sub.honorary_medal&&Number(sub.pending_amount_ars??sub.initial_payment_ars??sub.amount_ars??0)>0){const payment=await autoGeneratePaymentLink(sub.id);notify(payment.email_sent?"Adhesión aprobada. El enlace de pago se envió automáticamente al comercio.":"Adhesión aprobada y enlace generado, pero no se confirmó el envío del correo.");}else notify("Adhesión aprobada. No requiere pago inicial o tiene Medalla Honorífica.");
  }else{
   const {error:applicationError}=await db.from("association_applications").update({status:"approved"}).eq("id",x.id);
   if(applicationError)throw applicationError;
