@@ -23,6 +23,9 @@ class BusinessDirectoryScreen extends StatefulWidget {
 class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with WidgetsBindingObserver {
   final _db = Supabase.instance.client;
   final _search = TextEditingController();
+  final _locationSearch = TextEditingController();
+  final _hoursSearch = TextEditingController();
+  final _serviceSearch = TextEditingController();
   String _locationFilter = '';
   String _hoursFilter = '';
   String _serviceFilter = '';
@@ -69,6 +72,9 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
+    _locationSearch.dispose();
+    _hoursSearch.dispose();
+    _serviceSearch.dispose();
     super.dispose();
   }
 
@@ -1233,6 +1239,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                         border: const OutlineInputBorder())),
                 const SizedBox(height: 10),
                 TextField(
+                    controller: _locationSearch,
                     onChanged: (value) => setState(() => _locationFilter = value),
                     decoration: const InputDecoration(
                         labelText: 'Ubicación: localidad, ciudad o provincia',
@@ -1240,6 +1247,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                         border: OutlineInputBorder())),
                 const SizedBox(height: 10),
                 TextField(
+                    controller: _hoursSearch,
                     onChanged: (value) => setState(() => _hoursFilter = value),
                     decoration: const InputDecoration(
                         labelText: 'Horario de atención (ej.: mañana, tarde, sábado)',
@@ -1247,6 +1255,7 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                         border: OutlineInputBorder())),
                 const SizedBox(height: 10),
                 TextField(
+                    controller: _serviceSearch,
                     onChanged: (value) => setState(() => _serviceFilter = value),
                     decoration: InputDecoration(
                         labelText: widget.category == 'veterinary'
@@ -1266,6 +1275,9 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                             ? null
                             : () {
                                 _search.clear();
+                                _locationSearch.clear();
+                                _hoursSearch.clear();
+                                _serviceSearch.clear();
                                 setState(() {
                                   _locationFilter = '';
                                   _hoursFilter = '';
