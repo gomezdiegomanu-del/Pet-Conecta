@@ -1340,27 +1340,46 @@ class _BusinessDirectoryScreenState extends State<BusinessDirectoryScreen> with 
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(children: [
-                                    Expanded(
-                                        child: Text(
-                                            b['name']?.toString() ??
-                                                'Establecimiento',
-                                            style: const TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                                color: _businessGreen))),
-                                    if (_businessPlanBadge(b) != null)
-                                      Chip(
-                                        visualDensity: VisualDensity.compact,
-                                        backgroundColor: _businessMint,
-                                        label: Text(_businessPlanBadge(b)!, style: const TextStyle(color: _businessGreen, fontWeight: FontWeight.bold)),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Text(
+                                      b['name']?.toString() ?? 'Establecimiento',
+                                      softWrap: true,
+                                      textAlign: TextAlign.start,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        height: 1.25,
+                                        fontWeight: FontWeight.bold,
+                                        color: _businessGreen,
                                       ),
-                                    if (own) ...[
-                                    Chip(label: Text(_statusLabel(b['status']))),
-                                    if (_subscriptionByBusiness[b['id'].toString()] != null)
-                                      Chip(label: Text(_planStatusLabel(_subscriptionByBusiness[b['id'].toString()]!))),
-                                  ]
-                                  ]),
+                                    ),
+                                  ),
+                                  if (_businessPlanBadge(b) != null || own)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 2,
+                                        children: [
+                                          if (_businessPlanBadge(b) != null)
+                                            Chip(
+                                              visualDensity: VisualDensity.compact,
+                                              backgroundColor: _businessMint,
+                                              label: Text(
+                                                _businessPlanBadge(b)!,
+                                                style: const TextStyle(
+                                                  color: _businessGreen,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          if (own)
+                                            Chip(label: Text(_statusLabel(b['status']))),
+                                          if (own && _subscriptionByBusiness[b['id'].toString()] != null)
+                                            Chip(label: Text(_planStatusLabel(_subscriptionByBusiness[b['id'].toString()]!))),
+                                        ],
+                                      ),
+                                    ),
                                   if ((b['description'] ?? '')
                                       .toString()
                                       .isNotEmpty)
